@@ -2,10 +2,11 @@ import SwiftUI
 import PulseCore
 
 /// Preview-only test wallpaper. Drawn in absolute coordinates (independent of view size) so a blurred copy can be
-/// aligned behind the panel to imitate the glass blur.
+/// aligned behind the panel to imitate the glass blur. Taller than any panel render: the stage clips it to the panel's
+/// natural height, so it must never be the limit (at 1000 pt a tall fallback panel ran past it and the bottom was blank).
 struct Wallpaper: View {
     let kind: PreviewBackdrop
-    static let size = CGSize(width: 520, height: 1000)
+    static let size = CGSize(width: 520, height: 3000)
     var body: some View {
         Canvas { ctx, size in
             let r = CGRect(origin: .zero, size: size)
@@ -17,7 +18,7 @@ struct Wallpaper: View {
                                                        startPoint: .zero, endPoint: CGPoint(x: size.width * 0.4, y: size.height)))
                 var seed: UInt64 = 0x9E3779B97F4A7C15
                 func rnd() -> Double { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Double(seed >> 33) / Double(1 << 31) }
-                for _ in 0..<260 {   // photo-like noise: soft blobs of varying brightness
+                for _ in 0..<Int(260 * size.height / 1000) {   // photo-like noise: soft blobs of varying brightness (same density at any height)
                     let rad = 6 + rnd() * 46
                     let c = CGPoint(x: rnd() * size.width, y: rnd() * size.height)
                     let v = rnd()

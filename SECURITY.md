@@ -1,11 +1,15 @@
 # Security
 
-## Reporting a vulnerability
+## Reporting
 
-Please use GitHub's private vulnerability reporting (the "Report a vulnerability" button under the Security tab of this repository). If that is not available, open an issue that describes the problem without exploit details and a maintainer will follow up.
+Use GitHub's private vulnerability reporting ("Report a vulnerability" under this repository's Security tab). If that is unavailable, open an issue without exploit details and a maintainer will follow up.
 
 ## Scope
 
-This policy covers Sarathi Pulse only. Problems in Hermes Agent itself should be reported to that project.
+Sarathi Pulse and its reference billing writer (`scripts/pulse_billing.py`). Report problems in Hermes Agent itself to that project.
 
-Of particular interest: anything that makes the app launch or run something it should not (the restart action, the Hermes and Logs buttons), write outside its own files, read message text, or make a network connection.
+Of particular interest:
+
+- the app launching or running something it should not (the restart action, the Hermes and Logs buttons)
+- the app writing outside its own files, reading message text, or making a network connection
+- the writer leaking a token or credential label into any file it writes

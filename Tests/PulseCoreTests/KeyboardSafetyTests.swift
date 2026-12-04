@@ -48,4 +48,15 @@ import CoreGraphics
         let f = PanelPlacement.frame(button: CGRect(x: 1000, y: 500, width: 60, height: 24), size: CGSize(width: 320, height: content), visible: visible)
         #expect(f.height == content)     // window never shorter than the SwiftUI content: nothing is clipped
     }
+    @Test func pinnedChromeMiddleScrollsWithinMax() {
+        // Tall content: chrome stays, the middle gets the rest, total == max height (never past the screen).
+        let chrome: CGFloat = 110, maxH = PanelSizing.maxHeight(visibleHeight: 500)
+        let mid = PanelSizing.middleHeight(content: 1200, chrome: chrome, maxHeight: maxH)
+        #expect(mid + chrome == maxH)
+        // Short content: natural height, no scrolling.
+        #expect(PanelSizing.middleHeight(content: 200, chrome: chrome, maxHeight: maxH) == 200)
+        // Absurdly short screen: the middle keeps a sliver instead of collapsing to zero.
+        #expect(PanelSizing.middleHeight(content: 600, chrome: chrome, maxHeight: 120) == 48)
+        #expect(PanelSizing.middleHeight(content: 20, chrome: chrome, maxHeight: 120) == 20)
+    }
 }

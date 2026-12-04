@@ -329,35 +329,127 @@ struct RestartPill: View {
     }
 }
 
+// MARK: Plan usage
+
+/// Subscription plan windows (bars + reset times), the weekly pace chart and the notional "API value today".
+/// Under the API-key fallback it shows the fallback banner and the last known windows, dimmed, without the API value line.
+struct PlanSection: View {
+    let snap: Snapshot
+    let plan: PlanView
+    var fallback: FallbackInfo? = nil
+    @Environment(PulseModel.self) private var model
+
+    var body: some View {
+        let now = model.now(snap.generatedAt)
+        let dimmed = fallback != nil
+        CollapsibleSection(id: "plan", title: PlanText.sectionTitle) {
+            // Under the fallback the collapsed summary must still explain the amber dot, so it never shows a percentage.
+            if fallback != nil { Text(PlanText.fallbackSummary) } else if let b = plan.binding { Text(PlanText.menuBar(b)).numericFlow(b.usedPercent) }
+        } content: {
+            if let f = fallback {
+                Row(icon: "key", tint: Theme.warn, title: PlanText.fallbackLine(f, now: now), titleColor: Theme.warn) { EmptyView() }
+                    .tip("Hermes is using the API key because the subscription hit a plan limit. Spend above is API-key spend only.")
+            }
+            if plan.windows.isEmpty { NoteLine(PlanText.notReported).frame(height: 24) }
+            ForEach(Array(plan.windows.enumerated()), id: \.offset) { _, v in PlanWindowRow(view: v, now: now, sectionDimmed: dimmed) }
+            // Fewer than 2 samples would be a lone dot: no chart until there is a line to draw.
+            if let cw = PlanChart.chartWindow(plan), let dom = PlanChart.domain(cw),
+               case let pts = PlanChart.series(history: snap.planHistory[cw.id] ?? [], live: cw, now: now, fetchedAt: snap.billing?.usageFetchedAt),
+               PlanChart.isDrawable(pts) {
+                // Pace uses the clock floored to the minute: the chart's inputs then change at most once a minute, not every poll.
+                PlanLineChart(points: pts, domain: dom, window: cw, pace: PlanChart.pace(at: PlanChart.paceClock(now), domain: dom))
+                    .padding(.top, 6)
+                    .opacity(dimmed || plan.windows.contains(where: \.dimmed) ? 0.55 : 1)
+            }
+            if fallback == nil {
+                let t = snap.spend.todayTokens
+                Text(PlanText.apiValueLine(snap.spend.planToday) + " · Fresh \(Fmt.tokens(t.input)) · Out \(Fmt.tokens(t.output)) · Cached \(Fmt.tokens(t.cache))")
+                    .font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
+                    .frame(maxWidth: .infinity, alignment: .leading).frame(height: 24)
+                    .tip(PlanText.apiValueTooltip)
+            }
+        }
+        .padding(.horizontal, 14)
+    }
+}
+
+struct PlanWindowRow: View {
+    let view: PlanWindowView
+    let now: Date
+    var sectionDimmed = false
+
+    var body: some View {
+        let w = view.window
+        let warn = w.usedPercent >= BillingDeriver.planWarn
+        let detail: String = {
+            if view.reset { return PlanText.resetWaiting }
+            var parts: [String] = []
+            if let r = w.resetsAt { parts.append(PlanText.resets(r, now: now)) }
+            if let a = view.ageText { parts.append(PlanText.asOf(a)) }
+            return parts.joined(separator: " · ")
+        }()
+        VStack(alignment: .leading, spacing: 3) {
+            HStack(spacing: 8) {
+                Text(w.label).font(Theme.row).lineLimit(1)
+                Spacer(minLength: 6)
+                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.textTertiary).lineLimit(1).minimumScaleFactor(0.85)
+                if !view.reset {
+                    Text(PlanText.menuBar(w)).font(Theme.rowValue).foregroundStyle(warn ? Theme.warn : Theme.textSecondary)
+                        .frame(minWidth: 34, alignment: .trailing).numericFlow(w.usedPercent)
+                }
+            }
+            if !view.reset {
+                GeometryReader { g in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Theme.hairline)
+                        Capsule().fill(warn ? AnyShapeStyle(Theme.warn) : AnyShapeStyle(Theme.accentGradient))
+                            .frame(width: max(w.usedPercent > 0 ? 4 : 0, g.size.width * CGFloat(w.usedPercent / 100)))
+                    }
+                }
+                .frame(height: 4)
+            }
+        }
+        .padding(.vertical, 3)
+        .opacity(view.dimmed || sectionDimmed ? 0.55 : 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(view.reset ? "\(w.label), \(PlanText.resetWaiting)" : "\(w.label), \(PlanText.menuBar(w)) used, \(detail)")
+    }
+}
+
 // MARK: Spend
 
 struct SpendSection: View {
     let snap: Snapshot
+    /// On the API key: only API-key spend (the plan part of today is shown as "API value" in the plan section instead).
+    var apiOnly = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PulseModel.self) private var model
     @Environment(PanelUIState.self) private var ui
     var body: some View {
         let s = snap.spend
+        let today = apiOnly ? s.apiToday : s.today
+        let since = s.partialSince
         // The glyph exists only while today's baseline is partial; it vanishes by itself once a full day was observed.
         let partial: Date? = {
             switch model.flags.partial {
             case "off": return nil
             case "on", "open":
-                return s.partialSince ?? Calendar.current.startOfDay(for: model.now(snap.generatedAt)).addingTimeInterval(55 * 60)
-            default: return s.partialSince
+                return since ?? Calendar.current.startOfDay(for: model.now(snap.generatedAt)).addingTimeInterval(55 * 60)
+            default: return since
             }
         }()
         let note = PartialNote.text(partialSince: partial)
-        let line = spendLineText(today: Fmt.money(s.today), input: Fmt.tokens(s.todayTokens.input), output: Fmt.tokens(s.todayTokens.output), cache: Fmt.tokens(s.todayTokens.cache))
+        let line = spendLineText(today: Fmt.money(today), input: Fmt.tokens(s.todayTokens.input), output: Fmt.tokens(s.todayTokens.output), cache: Fmt.tokens(s.todayTokens.cache))
         CollapsibleSection(id: "spend", title: "Spend") {
-            Text(Fmt.money(s.today)).numericFlow(s.today)
+            Text(Fmt.money(today)).numericFlow(today)
         } content: {
-            Sparkline(values: s.days.map(\.cost), budget: model.prefs.showDailyBudget ? model.prefs.dailyBudget : nil)
+            Sparkline(values: (apiOnly ? s.apiDays : s.days).map(\.cost), budget: model.prefs.showDailyBudget ? model.prefs.dailyBudget : nil,
+                      tipLabel: apiOnly ? "7-day API key spend" : "7-day spend")
             HStack(spacing: 4) {
                 Text(line)
                     .font(.system(size: 11.5).monospacedDigit()).foregroundStyle(Theme.textSecondary).lineLimit(1).minimumScaleFactor(0.8)
                     .frame(maxWidth: .infinity, alignment: .leading).frame(height: 24)
-                    .tip(HealthText.spendTooltip)
+                    .tip(apiOnly ? HealthText.spendTooltipAPIOnly : HealthText.spendTooltip)
                 if let note {
                     Image(systemName: "info.circle").font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
                         .frame(width: 18, height: 24).contentShape(Rectangle())

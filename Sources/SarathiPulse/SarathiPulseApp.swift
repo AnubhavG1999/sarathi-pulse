@@ -10,6 +10,10 @@ enum Entry {
             let out = CommandLine.arguments[i + 1]
             exit(MainActor.assumeIsolated { IconSheet.render(to: out) })
         }
+        if let i = CommandLine.arguments.firstIndex(of: "--render-menubar"), i + 1 < CommandLine.arguments.count {
+            let out = CommandLine.arguments[i + 1]
+            exit(MainActor.assumeIsolated { MenuBarSheet.render(to: out) })
+        }
         if CommandLine.arguments.contains("--render-preview") {
             MainActor.assumeIsolated { PreviewRenderer.start(AppConfig.current) }
             RunLoop.main.run()
@@ -46,7 +50,16 @@ enum PreviewRenderer {
         }
         let paths = HermesPaths.resolve(override: cfg.rootOverride)
         let live = CommandLine.arguments.contains("--live-ps")   // QA only: use the real ps list instead of the canned one
-        let loader = SnapshotLoader(paths: paths, ps: { live ? await ProcessScanner.runPS() : PreviewRenderer.cannedPS }, cwd: { _ in nil })
+        // `--seed-history`: preview-only plan/spend history, kept in memory and never written.
+        var seed: SpendLedgerState?
+        if let p = cfg.flags.seedHistory {
+            guard let data = try? Data(contentsOf: URL(fileURLWithPath: p)), let st = try? JSONDecoder().decode(SpendLedgerState.self, from: data) else {
+                FileHandle.standardError.write(Data("--seed-history: unreadable history file\n".utf8)); return 2
+            }
+            seed = st
+        }
+        let loader = SnapshotLoader(paths: paths, ps: { live ? await ProcessScanner.runPS() : PreviewRenderer.cannedPS }, cwd: { _ in nil },
+                                    initialLedger: seed)
         let model = PulseModel(config: cfg, prefs: Prefs(persist: false), loader: loader, autoStart: false)
         model.panelVisible = true   // the panel is shown in the render
         await model.refresh()
@@ -107,5 +120,87 @@ enum IconSheet {
         guard let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: URL(fileURLWithPath: path))) != nil else { return 1 }
         print("wrote \(path) \(rep.pixelsWide)x\(rep.pixelsHigh)")
         return 0
+    }
+}
+
+/// The status item's text style (shared by the live status item and the `--render-menubar` QA sheet).
+@MainActor
+enum StatusTitle {
+    static func attributed(_ amount: String, amber: Bool) -> NSAttributedString {
+        var attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)]
+        if amber { attrs[.foregroundColor] = IconRenderer.color(.amber) }
+        return NSAttributedString(string: " " + amount, attributes: attrs)
+    }
+}
+
+/// `--render-menubar out.png`: the status item (dot + text) in each billing mode, on dark and light bars, at real size and
+/// magnified 3x. Text, colour and dot tone come from the same functions the live item uses (`MenuBarText`, `MenuBarStatus`)
+/// on synthetic inputs, so the sheet cannot drift from the app. QA only: reads no files, writes only `out.png`.
+@MainActor
+enum MenuBarSheet {
+    struct Case { let caption: String; let display: BillingDisplay; let spend: Spend; let budget: Double }
+
+    static var cases: [Case] {
+        func plan(_ p: Double) -> BillingDisplay {
+            let w = PlanWindow(id: "week", label: "Week", usedPercent: p)
+            return .plan(PlanView(windows: [PlanWindowView(window: w)], binding: w, provider: "anthropic"))
+        }
+        var api = Spend.empty; api.today = 1.95; api.apiToday = 1.95
+        var dollars = Spend.empty; dollars.today = 0.42
+        return [
+            Case(caption: "Plan 62%", display: plan(62), spend: .empty, budget: 0),
+            Case(caption: "Plan 85% (warn)", display: plan(85), spend: .empty, budget: 0),
+            Case(caption: "API key fallback", display: .apiKey(fallback: FallbackInfo(reason: "seven_day")), spend: api, budget: 8),
+            Case(caption: "Dollars", display: .dollars, spend: dollars, budget: 8),
+        ]
+    }
+
+    static func render(to path: String) -> Int32 {
+        let rows = cases
+        let pad: CGFloat = 16, rowH: CGFloat = 3 * 22 + 14, captionW: CGFloat = 120, smallW: CGFloat = 80
+        let barW = pad * 2 + captionW + smallW + 200
+        let barH = pad * 2 + CGFloat(rows.count) * rowH
+        let W = barW * 2
+        guard let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(W * 2), pixelsHigh: Int(barH * 2), bitsPerSample: 8, samplesPerPixel: 4,
+                                         hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+              let ctx = NSGraphicsContext(bitmapImageRep: rep) else { return 1 }
+        rep.size = NSSize(width: W, height: barH)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = ctx
+        ctx.cgContext.scaleBy(x: 2, y: 2)
+        for (bi, dark) in [true, false].enumerated() {
+            let ox = CGFloat(bi) * barW
+            NSAppearance(named: dark ? .darkAqua : .aqua)!.performAsCurrentDrawingAppearance {
+                (dark ? NSColor(white: 0.12, alpha: 1) : NSColor(white: 0.95, alpha: 1)).setFill()
+                NSRect(x: ox, y: 0, width: barW, height: barH).fill()
+                for (i, c) in rows.enumerated() {
+                    let y = barH - pad - CGFloat(i + 1) * rowH
+                    let text = MenuBarText.make(display: c.display, spend: c.spend, budget: c.budget, showBudget: true, show: true)
+                    let spec = MenuBarStatus.spec(state: .idle, hermesFound: true, gateway: .unknown,
+                                                  today: BillingDeriver.budgetFigure(c.display, spend: c.spend), budget: c.budget, showBudget: true, billing: c.display)
+                    NSAttributedString(string: c.caption, attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor])
+                        .draw(at: NSPoint(x: ox + pad, y: y + rowH / 2 - 7))
+                    let title = NSMutableAttributedString(attributedString: StatusTitle.attributed(text.text ?? "", amber: text.amber))
+                    if !text.amber { title.addAttribute(.foregroundColor, value: NSColor.labelColor, range: NSRange(location: 0, length: title.length)) }
+                    drawItem(spec: spec, title: title, at: NSPoint(x: ox + pad + captionW, y: y + rowH / 2 - 11), scale: 1)
+                    drawItem(spec: spec, title: title, at: NSPoint(x: ox + pad + captionW + smallW, y: y + 7), scale: 3)
+                }
+            }
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        guard let png = rep.representation(using: .png, properties: [:]), (try? png.write(to: URL(fileURLWithPath: path))) != nil else { return 1 }
+        print("wrote \(path) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+        return 0
+    }
+
+    /// One 22 pt status item: 18 pt dot then the title, like `imagePosition = .imageLeading`.
+    private static func drawItem(spec: MenuBarIconSpec, title: NSAttributedString, at o: NSPoint, scale s: CGFloat) {
+        let t = NSAffineTransform(); t.translateX(by: o.x, yBy: o.y); t.scale(by: s)
+        NSGraphicsContext.saveGraphicsState()
+        t.concat()
+        IconRenderer.image(spec, frame: IconRenderer.staticFrame).draw(in: NSRect(x: 0, y: 2, width: 18, height: 18))
+        let sz = title.size()
+        title.draw(at: NSPoint(x: 18, y: (22 - sz.height) / 2))
+        NSGraphicsContext.restoreGraphicsState()
     }
 }

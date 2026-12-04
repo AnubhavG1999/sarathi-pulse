@@ -8,6 +8,8 @@ let now0 = Date(timeIntervalSince1970: T0)
 enum Fx {
     static let repo = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     static let root = repo.appendingPathComponent("fixtures/hermes")
+    static let plan = repo.appendingPathComponent("fixtures/hermes-plan")
+    static let fallback = repo.appendingPathComponent("fixtures/hermes-fallback")
     static let variants = repo.appendingPathComponent("fixtures/variants")
     static func variant(_ n: String) -> URL { variants.appendingPathComponent(n) }
 }

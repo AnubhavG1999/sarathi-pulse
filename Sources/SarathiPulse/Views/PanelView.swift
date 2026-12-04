@@ -1,9 +1,20 @@
 import SwiftUI
 import PulseCore
 
-private struct HeightKey: PreferenceKey {
+private struct MiddleHeightKey: PreferenceKey {
     static let defaultValue: CGFloat = 0
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+/// Header + footer heights (padding included), summed.
+private struct ChromeHeightKey: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value += nextValue() }
+}
+
+private extension View {
+    func measure<K: PreferenceKey>(_ key: K.Type) -> some View where K.Value == CGFloat {
+        background(GeometryReader { Color.clear.preference(key: key, value: $0.size.height) })
+    }
 }
 
 struct PanelView: View {
@@ -12,8 +23,8 @@ struct PanelView: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     // `@State` is a macro whose plugin is absent on a CommandLineTools-only toolchain; use the wrapper type directly.
-    private var heightState = State<CGFloat>(initialValue: 400)
-    private var contentHeight: CGFloat { heightState.wrappedValue }
+    private var middleState = State<CGFloat>(initialValue: 300)
+    private var chromeState = State<CGFloat>(initialValue: 100)
     var preview = false
 
     var body: some View {
@@ -22,12 +33,21 @@ struct PanelView: View {
         Group {
             if !preview && !ui.panelOpen {
                 Color.clear.frame(height: 1)     // closed: no tree, no subscriptions to snapshot data
-            } else if preview { content } else {
-                ScrollView(.vertical, showsIndicators: false) {
-                    content.background(GeometryReader { Color.clear.preference(key: HeightKey.self, value: $0.size.height) })
+            } else if preview {
+                // Offscreen render: the whole panel at its natural height (the stage grows to fit; nothing scrolls).
+                VStack(spacing: 0) { header; middle; footer }
+            } else {
+                // Header and footer stay pinned; only the middle scrolls, and the total never exceeds `ui.maxHeight`
+                // (the preferred cap, already clamped to the screen's visible frame by the status controller).
+                let mid = PanelSizing.middleHeight(content: middleState.wrappedValue, chrome: chromeState.wrappedValue, maxHeight: ui.maxHeight)
+                VStack(spacing: 0) {
+                    header.measure(ChromeHeightKey.self)
+                    ScrollView(.vertical, showsIndicators: false) { middle.measure(MiddleHeightKey.self) }
+                        .frame(height: mid)
+                    footer.measure(ChromeHeightKey.self)
                 }
-                .onPreferenceChange(HeightKey.self) { heightState.wrappedValue = $0; ui.contentHeightChanged?(PanelSizing.displayHeight(content: $0, maxHeight: ui.maxHeight)) }
-                .frame(height: PanelSizing.displayHeight(content: contentHeight, maxHeight: ui.maxHeight))
+                .onPreferenceChange(MiddleHeightKey.self) { middleState.wrappedValue = $0; reportHeight() }
+                .onPreferenceChange(ChromeHeightKey.self) { chromeState.wrappedValue = $0; reportHeight() }
             }
         }
         .frame(width: PanelSizing.width)
@@ -66,11 +86,28 @@ struct PanelView: View {
     }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var content: some View {
+    private func reportHeight() {
+        let ui = model.ui
+        let chrome = chromeState.wrappedValue
+        ui.contentHeightChanged?(chrome + PanelSizing.middleHeight(content: middleState.wrappedValue, chrome: chrome, maxHeight: ui.maxHeight))
+    }
+
+    private var header: some View {
+        HeaderView().entrance(0).padding(.top, 12).padding(.bottom, 10)
+    }
+
+    private var footer: some View {
+        VStack(spacing: 10) {
+            Hairline()
+            FooterView().entrance(6)
+        }
+        .padding(.top, 10).padding(.bottom, 12)
+    }
+
+    private var middle: some View {
         let snap = model.snapshot
         let ui = model.ui
         return VStack(spacing: 10) {
-            HeaderView().entrance(0)
             if !model.homeValid {
                 NotFoundCard().padding(.horizontal, 14).entrance(1)
             } else if let snap {
@@ -81,16 +118,25 @@ struct PanelView: View {
                 if snap.hermesFound {
                     Hairline()
                     HealthSection(snap: snap).entrance(4)
-                    if case .ok = snap.db { Hairline(); SpendSection(snap: snap).entrance(5) }
+                    if case .ok = snap.db {
+                        Hairline()
+                        switch snap.billingDisplay {
+                        case .dollars: SpendSection(snap: snap).entrance(5)
+                        case .plan(let p): PlanSection(snap: snap, plan: p).entrance(5)
+                        case .apiKey(let f):
+                            SpendSection(snap: snap, apiOnly: true).entrance(5)
+                            if let f, let b = snap.billing {
+                                Hairline()
+                                PlanSection(snap: snap, plan: BillingDeriver.planView(b, now: model.now(snap.generatedAt)), fallback: f).entrance(5)
+                            }
+                        }
+                    }
                     else { Hairline(); NoteLine("No session data").padding(.horizontal, 14) }
                 }
             } else {
                 NoteLine("Loading…").padding(.horizontal, 14)
             }
-            Hairline()
-            FooterView().entrance(6)
         }
-        .padding(.vertical, 12)
         .animation(Motion.pick(reduceMotion, Motion.fade), value: ui.toastVisible)
     }
 }
@@ -189,10 +235,28 @@ struct HeaderView: View {
                     .tip("Model used by the latest session")
             }
             Spacer()
-            if snap?.hermesFound == true, case .ok = snap?.db ?? .noData {
-                (Text(sp.amount).font(Theme.cost).foregroundStyle(costColor) + Text(sp.budgetSuffix ?? "").font(.system(size: 11)).foregroundStyle(Theme.textTertiary))
-                    .monospacedDigit().numericFlow(today)
-                    .tip(model.prefs.showDailyBudget ? "Today's spend vs daily budget" : "Today's spend")
+            if let snap, snap.hermesFound, case .ok = snap.db {
+                switch snap.billingDisplay {
+                case .plan(let p):
+                    if let b = p.binding {
+                        (Text(PlanText.menuBar(b)).font(Theme.cost).foregroundStyle(b.usedPercent >= BillingDeriver.planWarn ? Theme.warn : .primary)
+                         + Text(PlanText.headerSuffix(b)).font(.system(size: 11)).foregroundStyle(Theme.textTertiary))
+                            .monospacedDigit().numericFlow(b.usedPercent)
+                            .tip(PlanText.headerTooltip(b, now: model.now(snap.generatedAt)))
+                            .accessibilityElement(children: .combine)
+                            .accessibilityLabel(PlanText.headerAccessibility(b))
+                    } else {
+                        Text("Plan").font(Theme.cost).foregroundStyle(Theme.textSecondary).tip(PlanText.notReported)
+                    }
+                case .apiKey:
+                    (Text(sp.amount).font(Theme.cost).foregroundStyle(costColor) + Text(sp.budgetSuffix ?? "").font(.system(size: 11)).foregroundStyle(Theme.textTertiary))
+                        .monospacedDigit().numericFlow(snap.spend.apiToday)
+                        .tip(model.prefs.showDailyBudget ? "API key spend today vs daily budget" : "API key spend today")
+                case .dollars:
+                    (Text(sp.amount).font(Theme.cost).foregroundStyle(costColor) + Text(sp.budgetSuffix ?? "").font(.system(size: 11)).foregroundStyle(Theme.textTertiary))
+                        .monospacedDigit().numericFlow(today)
+                        .tip(model.prefs.showDailyBudget ? "Today's spend vs daily budget" : "Today's spend")
+                }
             }
         }
         .padding(.horizontal, 14)

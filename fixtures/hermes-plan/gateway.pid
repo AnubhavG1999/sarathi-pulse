@@ -1,0 +1,1 @@
+{"pid": 1, "kind": "hermes-gateway", "argv": ["/path/main.py", "gateway", "run", "--external-supervisor"], "start_time": 179635590084, "hermes_home": "/x", "pidns": null}

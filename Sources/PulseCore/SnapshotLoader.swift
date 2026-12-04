@@ -29,20 +29,23 @@ public actor SnapshotLoader {
     private var spendCache = Spend.empty
     private var lastSaved: SpendLedgerState?
     private var lastSaveAt = Date.distantPast
+    private var planHistory: [String: [[Double]]] = [:]
 
     public init(paths: HermesPaths, calendar: Calendar = .current,
                 ps: @escaping @Sendable () async -> String? = { await ProcessScanner.runPS() },
                 cwd: @escaping @Sendable (Int32) -> String? = { ProcessScanner.cwd($0) },
                 isAlive: @escaping @Sendable (Int32) -> Bool = { defaultIsAlive($0) },
                 selfPID: Int32 = getpid(), home: String = NSHomeDirectory(),
-                spendHistory: SpendHistoryStore? = nil) {
+                spendHistory: SpendHistoryStore? = nil, initialLedger: SpendLedgerState? = nil) {
         self.paths = paths; self.calendar = calendar; self.psProvider = ps; self.cwdProvider = cwd
         self.isAlive = isAlive; self.selfPID = selfPID; self.home = home
         self.store = SessionStore(url: paths.stateDB)
-        self.history = spendHistory
-        let loaded = spendHistory?.load() ?? SpendLedgerState()
+        // `initialLedger` is for previews only: it seeds the in-memory history and is never written anywhere.
+        self.history = initialLedger == nil ? spendHistory : nil
+        let loaded = initialLedger ?? spendHistory?.load() ?? SpendLedgerState()
         self.ledger = loaded
         self.lastSaved = loaded
+        self.planHistory = loaded.planHours
     }
 
     public static func notFound(now: Date) -> Snapshot {
@@ -66,12 +69,24 @@ public actor SnapshotLoader {
         let cwd = cwdProvider
         let builds = ProcessScanner.builds(from: rows, selfPID: selfPID, home: home, cwd: { cwd($0) })
         let gateway = ProcessScanner.gateway(pidFile: paths.gatewayPid, rows: rows, patterns: prefs.gatewayPatterns, now: now, isAlive: { alive($0) })
-        let spend = db.value.map { spend(for: $0, now: now) } ?? .empty
+        // Stamp-gated like cron: one stat per poll while the file is unchanged.
+        let billing = gate("billing", paths.billing, now: now) { readBilling(paths.billing) }
+        let display = BillingDeriver.display(billing, now: now)
+        // The bucket follows the display, except that a subscription file that only just went stale keeps the plan bucket.
+        var spend = db.value.map { spend(for: $0, now: now, mode: BillingDeriver.attributionMode(billing, now: now)) } ?? .empty
+        // A no-op unless the writer fetched new plan usage.
+        let recorded = SpendLedger.recordPlan(ledger, file: billing, now: now, calendar: calendar)
+        if recorded.planLastFetch != ledger.planLastFetch {
+            ledger = recorded
+            planHistory = ledger.planHours
+            if db.value != nil { spend = SpendLedger.spend(ledger, now: now, calendar: calendar); spendCache = spend }
+            persistIfNeeded(now: now)
+        }
         let inputs = DeriverInputs(hermesFound: true, db: db, cron: cron, processes: procs, pulse: pulse, builds: builds,
                                    gateway: gateway, dbErrorStreak: dbErrorStreak, auto: auto)
         return Snapshot(generatedAt: now, hermesFound: true, db: db, cron: cron, processes: procs, pulse: pulse, auto: auto, builds: builds,
                         gateway: gateway, graph: graph, lockedCount: readLockedCount(paths.locked), spend: spend,
-                        derived: StateDeriver.derive(inputs, now: now))
+                        derived: StateDeriver.derive(inputs, now: now), billing: billing, billingDisplay: display, planHistory: planHistory)
     }
 
     private func gate<T>(_ key: String, _ url: URL, now: Date, _ read: () -> T) -> T {
@@ -91,10 +106,10 @@ public actor SnapshotLoader {
     }
 
     /// Day attribution from deltas of the cumulative per-session totals; recomputed only when the db changed or the day rolled over.
-    private func spend(for data: DBData, now: Date) -> Spend {
+    private func spend(for data: DBData, now: Date, mode: LedgerMode) -> Spend {
         let day = SpendLedger.dayKey(now, calendar: calendar)
         if data.generation != ledgerGen || day != ledgerDay {
-            ledger = SpendLedger.update(ledger, sessions: data.sessionCosts, now: now, calendar: calendar)
+            ledger = SpendLedger.update(ledger, sessions: data.sessionCosts, now: now, calendar: calendar, mode: mode)
             ledgerGen = data.generation; ledgerDay = day
             spendCache = SpendLedger.spend(ledger, now: now, calendar: calendar)
             persistIfNeeded(now: now)
@@ -106,6 +121,7 @@ public actor SnapshotLoader {
         guard let history else { return }
         let l = lastSaved
         let changed = l == nil || l!.sessions != ledger.sessions || l!.days != ledger.days || l!.tokenDays != ledger.tokenDays || l!.dayKey != ledger.dayKey || l!.partialSince != ledger.partialSince
+            || l!.modeDays != ledger.modeDays || l!.planHours != ledger.planHours || l!.planLastFetch != ledger.planLastFetch
         guard changed || now.timeIntervalSince(lastSaveAt) > 600 else { return }
         if history.save(ledger) { lastSaved = ledger; lastSaveAt = now }
     }

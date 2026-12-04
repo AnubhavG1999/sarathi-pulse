@@ -114,15 +114,21 @@ final class PulseModel {
     /// A chat/helper session is live (drives the 2 s poll cadence while the panel is closed).
     var hasLiveSession: Bool { snapshot?.liveSessions.isEmpty == false || displayState.isActive }
 
+    var billingDisplay: BillingDisplay { snapshot?.billingDisplay ?? .dollars }
+
+    /// Dollar figure shown next to the budget: API-key spend on the API key, the 1.0.0 total otherwise.
     var spendPresentation: SpendPresentation {
-        SpendPresentation.make(today: snapshot?.spend.today ?? 0, budget: prefs.dailyBudget, showBudget: prefs.showDailyBudget)
+        let s = snapshot?.spend ?? .empty
+        return SpendPresentation.make(today: billingDisplay.isAPIKey ? s.apiToday : s.today, budget: prefs.dailyBudget, showBudget: prefs.showDailyBudget)
     }
 
     /// Colour and shape of the menu bar dot.
     var menuBarSpec: MenuBarIconSpec {
         let s = snapshot
+        let d = billingDisplay
         return MenuBarStatus.spec(state: displayState, hermesFound: s?.hermesFound ?? true, gateway: s?.gateway ?? .unknown,
-                                  today: s?.spend.today ?? 0, budget: prefs.dailyBudget, showBudget: prefs.showDailyBudget)
+                                  today: BillingDeriver.budgetFigure(d, spend: s?.spend ?? .empty), budget: prefs.dailyBudget,
+                                  showBudget: prefs.showDailyBudget, billing: d)
     }
 
     // MARK: polling
@@ -195,6 +201,7 @@ final class PulseModel {
         let snap = await loader.load(now: now, prefs: LoaderPrefs(gatewayPatterns: prefs.gatewayPatterns, psInterval: panelVisible ? 5 : 10))
         // An unchanged snapshot is not assigned while the panel is closed: nothing observes it, and SwiftUI must not re-render.
         if let old = snapshot, old.sameContent(as: snap) { if panelVisible { snapshot = snap } } else { snapshot = snap }
+        if !prefs.billingSeen, config.previewPath == nil, let b = snap.billing, BillingDeriver.countsAsSeen(b, now: now) { prefs.billingSeen = true }
         liveChats.value = snap.liveChatCount
         liveTracker.observe(live: Set(snap.liveSessions.filter { now.timeIntervalSince($0.lastActivity) <= LiveTracker.window }.map(\.id)), now: now)
         let shown = hysteresis.apply(snap.derived.state, now: now)

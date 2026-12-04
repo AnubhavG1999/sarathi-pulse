@@ -11,3 +11,5 @@ jobs:
         run: swift build
       - name: Test
         run: swift test --disable-sandbox
+      - name: Billing writer tests
+        run: python3 -m unittest scripts/test_pulse_billing.py

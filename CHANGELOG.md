@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.0
+
+Billing-mode awareness, from an optional `notes/pulse_billing.json`. Without that file nothing changes.
+
+- Plan mode (Claude subscription): the most-used window's percentage in the menu bar and header, and a Plan usage section with a bar and reset time per window and a weekly pace chart (once there are two readings).
+- "API value today": what today's subscription turns would cost at API list prices. Notional, not money spent.
+- API-key fallback: amber dot, "On API key · plan limit until ...", and spend and the daily budget limited to the API key.
+- Amber at 80% of a plan window (fixed); 100% is amber, never red.
+- Spend history v3: spend split by billing mode, plus hourly plan usage for 8 days. Older files upgrade automatically, with every earlier day counted as API-key spend.
+- If the billing file goes stale on the subscription, new spend stays in the plan bucket for one more hour.
+- Reference writer `scripts/pulse_billing.py` (a no-agent Hermes cron script) with tests, run in CI.
+- The panel's header and footer stay pinned when the panel is taller than the screen; only the middle scrolls.
+- "Show spend in menu bar" is titled "Show spend or plan usage in menu bar" once a billing file has named a mode.
+- VoiceOver: the header's plan percentage reads as one label; the collapsed Plan usage section says "On API key" during a fallback.
+- README: new Cost section.
+
 ## 1.0.0
 
 First public release.

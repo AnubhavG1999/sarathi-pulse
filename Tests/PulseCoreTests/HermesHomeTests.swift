@@ -80,7 +80,8 @@ import Foundation
     @Test func notFoundSnapshotAndAbout() {
         let s = SnapshotLoader.notFound(now: now0)
         #expect(!s.hermesFound)
-        #expect(AboutInfo.credits.contains("makes no network requests") && AboutInfo.version == "1.0.0")
-        #expect(pulseCoreVersion == "1.0.0")
+        #expect(AboutInfo.credits.contains("makes no network requests") && AboutInfo.version == "1.1.0")
+        #expect(pulseCoreVersion == "1.1.0")
+        #expect(s.billing == nil && s.billingDisplay == .dollars)
     }
 }

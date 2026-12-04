@@ -1,0 +1,76 @@
+{
+ "jobs": [
+  {
+   "name": "heartbeat",
+   "schedule": "every 3m",
+   "enabled": true,
+   "state": "scheduled",
+   "next_run_at": "2026-09-21T14:15:00+00:00",
+   "last_run_at": "2026-09-21T14:12:00+00:00",
+   "last_status": "ok"
+  },
+  {
+   "name": "inbox-sweep",
+   "schedule": "every 5m",
+   "enabled": true,
+   "state": "scheduled",
+   "next_run_at": "2026-09-21T14:16:40+00:00",
+   "last_run_at": "2026-09-21T14:11:40+00:00",
+   "last_status": "error"
+  },
+  {
+   "name": "morning-brief",
+   "schedule": "0 7 * * *",
+   "enabled": true,
+   "state": "scheduled",
+   "next_run_at": "2026-09-21T15:13:20+00:00",
+   "last_run_at": "2026-09-20T15:13:20+00:00",
+   "last_status": "ok"
+  },
+  {
+   "name": "one-off-report",
+   "schedule": "once at 2026-09-21 13:00",
+   "enabled": true,
+   "state": "completed",
+   "next_run_at": null,
+   "last_run_at": "2026-09-21T13:43:20+00:00",
+   "last_status": "error"
+  },
+  {
+   "name": "weekly-review",
+   "schedule": "0 9 * * 1",
+   "enabled": true,
+   "state": "scheduled",
+   "next_run_at": "2026-09-22T15:13:20+00:00",
+   "last_run_at": "2026-09-15T19:20:00+00:00",
+   "last_status": "ok"
+  },
+  {
+   "name": "paused-job",
+   "schedule": "0 12 * * *",
+   "enabled": true,
+   "state": "paused",
+   "next_run_at": "2026-09-21T16:13:20+00:00",
+   "last_run_at": null,
+   "last_status": null
+  },
+  {
+   "name": "disabled-job",
+   "schedule": "0 13 * * *",
+   "enabled": false,
+   "state": "scheduled",
+   "next_run_at": "2026-09-21T16:26:40+00:00",
+   "last_run_at": null,
+   "last_status": null
+  },
+  {
+   "name": "just-ran",
+   "schedule": "30 12 * * *",
+   "enabled": true,
+   "state": "scheduled",
+   "next_run_at": "2026-09-22T14:06:40+00:00",
+   "last_run_at": "2026-09-21T14:12:50+00:00",
+   "last_status": "ok"
+  }
+ ]
+}

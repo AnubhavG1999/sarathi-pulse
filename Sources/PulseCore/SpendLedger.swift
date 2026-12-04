@@ -20,7 +20,7 @@ public struct SpendLedgerState: Codable, Equatable, Sendable {
         public var t: [Double]?   // last seen cumulative tokens [input, output, cacheRead, cacheWrite]; nil in v1 files
         public init(c: Double, d: String, t: [Double]? = nil) { self.c = c; self.d = d; self.t = t }
     }
-    public static let currentVersion = 2
+    public static let currentVersion = 3
     public var version = SpendLedgerState.currentVersion
     public var dayKey = ""
     public var baselineTotal = 0.0    // sum of all sessions at the first sample of `dayKey`
@@ -31,10 +31,19 @@ public struct SpendLedgerState: Codable, Equatable, Sendable {
     public var days: [String: Double] = [:]
     /// Tokens attributed per day, [input, output, cacheRead, cacheWrite] (same delta mechanism as `days`).
     public var tokenDays: [String: [Double]] = [:]
+    /// v3: dollars per day split by the billing mode at observation time, [api, plan].
+    public var modeDays: [String: [Double]] = [:]
+    /// v3: plan usage per window id, sorted `[[hourStartEpoch, maxPercent]]`. Numbers only, no text.
+    public var planHours: [String: [[Double]]] = [:]
+    /// v3: epoch of the last `usage.fetched_at` recorded into `planHours`.
+    public var planLastFetch: Double?
     public init() {}
 
-    // v1 files have no `tokenDays` / `Entry.t`: decode them leniently and upgrade the version.
-    private enum CodingKeys: String, CodingKey { case version, dayKey, baselineTotal, lastTotal, lastSampleAt, partialSince, sessions, days, tokenDays }
+    // v1 files have no `tokenDays` / `Entry.t`, v2 files no mode split or plan samples: decode leniently and upgrade the version.
+    private enum CodingKeys: String, CodingKey {
+        case version, dayKey, baselineTotal, lastTotal, lastSampleAt, partialSince, sessions, days, tokenDays
+        case modeDays, planHours, planLastFetch
+    }
     public init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         version = try c.decodeIfPresent(Int.self, forKey: .version) ?? 1
@@ -46,9 +55,21 @@ public struct SpendLedgerState: Codable, Equatable, Sendable {
         sessions = try c.decodeIfPresent([String: Entry].self, forKey: .sessions) ?? [:]
         days = try c.decodeIfPresent([String: Double].self, forKey: .days) ?? [:]
         tokenDays = try c.decodeIfPresent([String: [Double]].self, forKey: .tokenDays) ?? [:]
+        modeDays = try c.decodeIfPresent([String: [Double]].self, forKey: .modeDays) ?? [:]
+        planHours = try c.decodeIfPresent([String: [[Double]]].self, forKey: .planHours) ?? [:]
+        planLastFetch = try c.decodeIfPresent(Double.self, forKey: .planLastFetch)
+        // An older history was written by a build that only knew dollars, and dollars observed under `.dollars` go to the
+        // API bucket. So every older day belongs to the API bucket in full: the API-key sparkline, today's API figure,
+        // the menu bar amount and the budget check carry on exactly as before the upgrade.
+        if version < 3 {
+            for (k, v) in days where modeDays[k] == nil { modeDays[k] = [v, 0] }
+        }
         version = SpendLedgerState.currentVersion
     }
 }
+
+/// Which bucket of `modeDays` a newly observed cost goes to.
+public enum LedgerMode: Sendable, Equatable { case api, plan }
 
 extension TokenTotals {
     var vector: [Double] { [input, output, cacheRead, cacheWrite].map { $0.isFinite && $0 > 0 ? $0 : 0 } }
@@ -76,8 +97,17 @@ public enum SpendLedger {
         return String(String(h, radix: 16).suffix(12))
     }
 
-    public static func update(_ prev: SpendLedgerState, sessions: [SessionCost], now: Date, calendar: Calendar) -> SpendLedgerState {
+    /// `mode` is the billing mode at the moment of observation: every dollar added to `days` is added to the same bucket of
+    /// `modeDays`. Around a switch the attribution can be one poll interval off (documented).
+    public static func update(_ prev: SpendLedgerState, sessions: [SessionCost], now: Date, calendar: Calendar, mode: LedgerMode = .api) -> SpendLedgerState {
         var s = prev
+        func add(_ key: String, _ amount: Double) {
+            s.days[key, default: 0] += amount
+            var m = s.modeDays[key] ?? [0, 0]
+            if m.count != 2 { m = [0, 0] }
+            m[mode == .api ? 0 : 1] += amount
+            s.modeDays[key] = m
+        }
         let todayKey = dayKey(now, calendar: calendar)
         let todayStart = calendar.startOfDay(for: now)
         let nowT = now.timeIntervalSince1970
@@ -102,7 +132,7 @@ public enum SpendLedger {
             let countsNew = started >= todayStart || (first ? started >= windowStart : started.timeIntervalSince1970 > lastSample)
             if let e = s.sessions[h] {
                 let delta = max(0, cost - e.c)
-                if delta > 0 { s.days[obsKey, default: 0] += delta }
+                if delta > 0 { add(obsKey, delta) }
                 if let old = e.t, old.count == 4 {
                     let d = (0..<4).map { max(0, tok[$0] - old[$0]) }
                     if d.contains(where: { $0 > 0 }) { addTokens(&s, obsKey, d) }
@@ -110,7 +140,7 @@ public enum SpendLedger {
                     addTokens(&s, startedKey, tok)   // v1 file: no token baseline yet; sessions born since count fully
                 }
             } else {
-                if countsNew, cost > 0 { s.days[startedKey, default: 0] += cost }
+                if countsNew, cost > 0 { add(startedKey, cost) }
                 if countsNew { addTokens(&s, startedKey, tok) }
                 if first, started < todayStart, cost > 0 { sawOldCost = true }
             }
@@ -136,7 +166,45 @@ public enum SpendLedger {
             s.sessions = s.sessions.filter { seen.contains($0.key) || $0.value.d >= cutKey }
             s.days = s.days.filter { $0.key >= cutKey }
             s.tokenDays = s.tokenDays.filter { $0.key >= cutKey }
+            s.modeDays = s.modeDays.filter { $0.key >= cutKey }
         }
+        return s
+    }
+
+    public static let planKeep: TimeInterval = 8 * 86_400
+    public static let planMaxSamples = 200
+    public static let planMaxWindows = 8
+
+    /// Records one sample per window per new `usage.fetched_at` (hourly maximum). A no-op unless the fetch is newer than the
+    /// last one recorded, so calling it every poll costs nothing. Windows already reset at fetch time are skipped.
+    public static func recordPlan(_ prev: SpendLedgerState, file: BillingFile?, now: Date, calendar: Calendar) -> SpendLedgerState {
+        guard let f = file, let fetched = f.usageFetchedAt?.timeIntervalSince1970, fetched.isFinite,
+              fetched > (prev.planLastFetch ?? 0), fetched <= now.timeIntervalSince1970 + BillingDeriver.futureSkew else { return prev }
+        var s = prev
+        s.planLastFetch = fetched
+        let hour = (fetched / 3600).rounded(.down) * 3600
+        for w in f.windows where w.usedPercent.isFinite && !(w.resetsAt.map { $0.timeIntervalSince1970 <= fetched } ?? false) {
+            var pairs = s.planHours[w.id] ?? []
+            if let i = pairs.firstIndex(where: { $0.count == 2 && $0[0] == hour }) {
+                pairs[i][1] = max(pairs[i][1], w.usedPercent)
+            } else {
+                pairs.append([hour, w.usedPercent])
+                pairs.sort { ($0.first ?? 0) < ($1.first ?? 0) }
+            }
+            s.planHours[w.id] = pairs
+        }
+        // Bounded: 8 days, 200 samples per window, 8 window ids (the most recently sampled survive).
+        let cut = now.timeIntervalSince1970 - planKeep
+        var kept: [String: [[Double]]] = [:]
+        for (id, pairs) in s.planHours {
+            let p = pairs.filter { $0.count == 2 && $0[0] >= cut }.suffix(planMaxSamples)
+            if !p.isEmpty { kept[id] = Array(p) }
+        }
+        if kept.count > planMaxWindows {
+            let keep = kept.sorted { ($0.value.last?.first ?? 0, $1.key) > ($1.value.last?.first ?? 0, $0.key) }.prefix(planMaxWindows).map(\.key)
+            kept = kept.filter { keep.contains($0.key) }
+        }
+        s.planHours = kept
         return s
     }
 
@@ -153,9 +221,14 @@ public enum SpendLedger {
         let days: [DayCost] = (0..<7).reversed().compactMap { back in
             calendar.date(byAdding: .day, value: -back, to: today).map { DayCost(day: $0, cost: s.days[dayKey($0, calendar: calendar)] ?? 0) }
         }
-        let partial = (s.partialSince.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil })
-            .flatMap { calendar.isDate($0, inSameDayAs: now) ? $0 : nil }
-        return Spend(days: days, today: days.last?.cost ?? 0, todayTokens: tokens, partialSince: partial)
+        func sameDay(_ v: Double?) -> Date? {
+            (v.flatMap { $0 > 0 ? Date(timeIntervalSince1970: $0) : nil }).flatMap { calendar.isDate($0, inSameDayAs: now) ? $0 : nil }
+        }
+        let split = s.modeDays[dayKey(now, calendar: calendar)] ?? [0, 0]
+        let apiDays = days.map { DayCost(day: $0.day, cost: (s.modeDays[dayKey($0.day, calendar: calendar)]?.first) ?? 0) }
+        return Spend(days: days, today: days.last?.cost ?? 0, todayTokens: tokens, partialSince: sameDay(s.partialSince),
+                     apiToday: split.count == 2 ? split[0] : 0, planToday: split.count == 2 ? split[1] : 0,
+                     apiDays: apiDays)
     }
 }
 
@@ -233,15 +306,26 @@ public struct MenuBarIconSpec: Equatable, Hashable, Sendable {
 public enum MenuBarStatus {
     public static let restartWindow: TimeInterval = 60
 
-    /// Red for problem, amber for over budget (only when the budget is shown) or a gateway restarted within 60 s, green otherwise.
-    public static func spec(state: PulseState, hermesFound: Bool, gateway: GatewayStatus, today: Double, budget: Double, showBudget: Bool) -> MenuBarIconSpec {
+    /// Red for problem only. Amber for: over budget (only when the budget is shown; never on the subscription), a gateway
+    /// restarted within 60 s, a plan window at or above `planWarn` (100% is amber, not red), or the API-key fallback.
+    /// `today` is the figure that counts against the budget (`BillingDeriver.budgetFigure`).
+    public static func spec(state: PulseState, hermesFound: Bool, gateway: GatewayStatus, today: Double, budget: Double, showBudget: Bool,
+                            billing: BillingDisplay = .dollars, planWarn: Double = BillingDeriver.planWarn) -> MenuBarIconSpec {
         guard hermesFound else { return MenuBarIconSpec(shape: .idle, tone: .green) }
         if state == .problem { return MenuBarIconSpec(shape: .problem, tone: .red) }
-        return MenuBarIconSpec(shape: state, tone: attention(gateway: gateway, today: today, budget: budget, showBudget: showBudget) ? .amber : .green)
+        let amber = attention(gateway: gateway, today: today, budget: budget, showBudget: showBudget, billing: billing, planWarn: planWarn)
+        return MenuBarIconSpec(shape: state, tone: amber ? .amber : .green)
     }
 
-    public static func attention(gateway: GatewayStatus, today: Double, budget: Double, showBudget: Bool) -> Bool {
-        if showBudget, budget > 0, today >= budget { return true }
+    public static func attention(gateway: GatewayStatus, today: Double, budget: Double, showBudget: Bool,
+                                 billing: BillingDisplay = .dollars, planWarn: Double = BillingDeriver.planWarn) -> Bool {
+        switch billing {
+        case .plan(let p): if let b = p.binding, b.usedPercent >= planWarn { return true }
+        case .apiKey(let f):
+            if f != nil { return true }
+            if showBudget, budget > 0, today >= budget { return true }
+        case .dollars: if showBudget, budget > 0, today >= budget { return true }
+        }
         if case .up(let u?) = gateway, u >= 0, u < restartWindow { return true }
         return false
     }

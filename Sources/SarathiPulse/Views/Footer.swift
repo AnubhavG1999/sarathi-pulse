@@ -94,7 +94,7 @@ struct SettingsDisclosure: View {
                     Text("Daily budget \(prefs.budgetText)").font(.system(size: 11.5)).monospacedDigit()
                 }
             }
-            Toggle("Show spend in menu bar", isOn: $prefs.showSpendInMenuBar).font(.system(size: 11.5))
+            Toggle(PlanText.toggleTitle(billingPresent: prefs.billingSeen), isOn: $prefs.showSpendInMenuBar).font(.system(size: 11.5))
             Toggle("Animate icon", isOn: $prefs.animateIcon).font(.system(size: 11.5))
             loginRow
             folderRow

@@ -19,6 +19,8 @@ public struct HermesPaths: Sendable {
     public var pulseAuto: URL { root.appendingPathComponent("notes/pulse_auto.json") }
     public var graphLog: URL { root.appendingPathComponent("logs/sarathi-graph.log") }
     public var locked: URL { root.appendingPathComponent("notes/locked.json") }
+    /// Optional billing-mode status file written on the Hermes side (read only).
+    public var billing: URL { root.appendingPathComponent("notes/pulse_billing.json") }
     public var logsDir: URL { root.appendingPathComponent("logs") }
     public var gatewayPid: URL { root.appendingPathComponent("gateway.pid") }
     public var exists: Bool {

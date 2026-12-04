@@ -92,6 +92,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    // Title styling lives in `StatusTitle` so the `--render-menubar` QA sheet draws exactly what the status item shows.
     private func applyStatus(_ model: PulseModel) {
         guard let button = item?.button else { return }
         let spec = model.menuBarSpec
@@ -101,28 +102,35 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var over = false
         var tip = ""
         let found = model.homeValid
-        if model.prefs.showSpendInMenuBar, let s = model.snapshot, s.hermesFound, case .ok = s.db {
-            let p = model.spendPresentation
-            amount = p.amount; over = p.overBudget
-            tip = SpendPresentation.menuBarTooltip(partialSince: s.spend.partialSince)
+        let display = model.billingDisplay
+        var planA11y: String?
+        if let s = model.snapshot, s.hermesFound, case .ok = s.db {
+            // The text is a dollar amount, or the most-used plan window's percentage on the subscription.
+            let t = MenuBarText.make(display: display, spend: s.spend, budget: model.prefs.dailyBudget, showBudget: model.prefs.showDailyBudget,
+                                     show: model.prefs.showSpendInMenuBar, now: model.now(s.generatedAt))
+            amount = t.text; over = t.amber; tip = t.tooltip
+            if case .plan(let p) = display, let b = p.binding { planA11y = PlanText.accessibility(b) }
         }
-        let key = "\(found)|\(spec.shape)|\(spec.tone)|\(frame)|\(amount ?? "-")|\(over)|\(tip)"
+        let mode: String = switch display { case .dollars: "d"; case .plan: "p"; case .apiKey(let f): f == nil ? "a" : "f" }
+        // The tooltip is not part of the key: in plan mode it holds a "resets in 3h 20m" countdown that changes every minute,
+        // and it must not rebuild the attributed title or reposition an open panel. Setting it alone is cheap.
+        let newTip: String? = tip.isEmpty ? nil : tip
+        if button.toolTip != newTip { button.toolTip = newTip }
+        let key = "\(found)|\(spec.shape)|\(spec.tone)|\(frame)|\(mode)|\(amount ?? "-")|\(over)|\(planA11y ?? "-")"
         guard key != lastStatusKey else { return }
         lastStatusKey = key
 
         button.image = layered ? IconRenderer.dotImage(spec) : IconRenderer.image(spec, frame: frame)
         if let amount {
-            var attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium)]
-            if over { attrs[.foregroundColor] = IconRenderer.color(.amber) }
-            button.attributedTitle = NSAttributedString(string: " " + amount, attributes: attrs)
+            button.attributedTitle = StatusTitle.attributed(amount, amber: over)
             button.imagePosition = .imageLeading
         } else {
             button.attributedTitle = NSAttributedString(string: "")
             button.imagePosition = .imageOnly
         }
-        button.toolTip = tip.isEmpty ? nil : tip
         button.setAccessibilityLabel(StatusAccessibility.label)
-        button.setAccessibilityValue(StatusAccessibility.value(word: spec.shape.word, spend: amount, hermesFound: found))
+        button.setAccessibilityValue(StatusAccessibility.value(word: spec.shape.word, spend: display.isPlan ? nil : amount, hermesFound: found,
+                                                               plan: planA11y, fallback: display.fallback != nil))
         if panel?.isOpen == true { DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.panel?.reposition() } } }
     }
 }

@@ -69,6 +69,11 @@ public struct Spend: Sendable, Equatable {
     public var todayTokens: TokenTotals
     /// Set when today's number only counts spend observed since this moment (app launched mid-day).
     public var partialSince: Date? = nil
+    /// Today's spend split by billing mode (ledger v3). `apiToday + planToday == today` once the split covers the whole day.
+    public var apiToday: Double = 0
+    public var planToday: Double = 0
+    /// Seven days of API-key spend, oldest first (same days as `days`).
+    public var apiDays: [DayCost] = []
     public static let empty = Spend(days: [], today: 0, todayTokens: TokenTotals())
 }
 
@@ -186,6 +191,11 @@ public struct Snapshot: Sendable {
     public var lockedCount: Int?
     public var spend: Spend
     public var derived: Derived
+    /// The optional `notes/pulse_billing.json` (nil when missing or unreadable).
+    public var billing: BillingFile? = nil
+    public var billingDisplay: BillingDisplay = .dollars
+    /// Hourly plan usage samples per window id (`[[hourStartEpoch, maxPercent]]`), for the weekly chart.
+    public var planHistory: [String: [[Double]]] = [:]
     public var liveSessions: [LiveSession] { db.value?.live ?? [] }
     /// Live non-helper chat sessions (count only, used for "interrupts N live chat(s)").
     public var liveChatCount: Int { liveSessions.filter { !$0.isSubagent }.count }
@@ -197,6 +207,14 @@ public struct Snapshot: Sendable {
             && auto == o.auto && builds.map(\.id) == o.builds.map(\.id) && builds.map(\.label) == o.builds.map(\.label)
             && Self.gatewayKey(gateway) == Self.gatewayKey(o.gateway) && graph == o.graph && lockedCount == o.lockedCount
             && spend == o.spend && Self.derivedKey(derived) == Self.derivedKey(o.derived)
+            && billing == o.billing && Self.billingKey(billingDisplay) == Self.billingKey(o.billingDisplay) && planHistory == o.planHistory
+    }
+
+    /// The "as of 40m ago" text moves with the clock; only percentages, mode, reset and dimmed flags count as new content.
+    private static func billingKey(_ d: BillingDisplay) -> BillingDisplay {
+        guard case .plan(var p) = d else { return d }
+        p.windows = p.windows.map { var v = $0; v.ageText = nil; return v }
+        return .plan(p)
     }
 
     /// Elapsed times tick every poll; only a change of the set of processes or of their status counts as new content.

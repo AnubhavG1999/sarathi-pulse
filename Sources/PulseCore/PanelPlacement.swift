@@ -45,6 +45,12 @@ public enum PanelSizing {
         max(120, min(preferredMaxHeight, visibleHeight - 2 * PanelPlacement.margin))
     }
     public static func displayHeight(content: CGFloat, maxHeight: CGFloat) -> CGFloat { min(content, maxHeight) }
+    /// Height of the scrolling middle when the header and footer (`chrome`, padding included) stay pinned: the middle gets
+    /// what is left under `maxHeight`, but never less than a sliver of itself so the panel cannot collapse to chrome only.
+    public static func middleHeight(content: CGFloat, chrome: CGFloat, maxHeight: CGFloat) -> CGFloat {
+        let minMiddle = min(content, 48)
+        return max(0, min(content, max(minMiddle, maxHeight - chrome)))
+    }
 }
 
 /// Debug flag `--open-panel`: opens the panel ~2 s after launch; honoured only together with `--root` (fixtures).

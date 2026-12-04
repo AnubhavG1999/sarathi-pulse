@@ -2,7 +2,7 @@ import Foundation
 
 /// Which panel sections are collapsed. Unknown ids are dropped; the encoding is sorted and deduplicated.
 public struct CollapseSet: Equatable, Sendable {
-    public static let knownIDs: Set<String> = ["helpers", "comingUp", "health", "spend"]
+    public static let knownIDs: Set<String> = ["helpers", "comingUp", "health", "spend", "plan"]
     public static let defaultsKey = "collapsedSections"
     private var ids: Set<String>
 
@@ -68,6 +68,8 @@ public struct PreviewFlags: Sendable, Equatable {
     public var backdrop: PreviewBackdrop?
     /// `--partial on|off|open`: force the partial-spend info glyph on / off / on with its note open.
     public var partial: String?
+    /// `--seed-history <path>`: a spend history (v3 `SpendLedgerState` JSON) to seed the preview's in-memory ledger with.
+    public var seedHistory: String?
     public init() {}
 
     public static let restartPhases: Set<String> = ["confirming", "restarting", "success", "failure"]
@@ -89,6 +91,7 @@ public struct PreviewFlags: Sendable, Equatable {
         f.backdrop = value("--backdrop").flatMap(PreviewBackdrop.init(rawValue:))
         f.partial = value("--partial").flatMap { ["on", "off", "open"].contains($0) ? $0 : nil }
         f.restartPhase = value("--restart-phase").flatMap { restartPhases.contains($0) ? $0 : nil }
+        f.seedHistory = value("--seed-history")
         return f
     }
 }

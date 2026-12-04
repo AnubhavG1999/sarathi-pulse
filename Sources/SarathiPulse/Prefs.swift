@@ -16,6 +16,8 @@ final class Prefs {
     var showDailyBudget: Bool { didSet { save(showDailyBudget, "showDailyBudget") } }
     var animateIcon: Bool { didSet { save(animateIcon, "animateIcon") } }
     var gatewayPatterns: [String] { didSet { save(gatewayPatterns, "gatewayPatterns") } }
+    /// Set the first time a fresh `notes/pulse_billing.json` is read (changes the menu bar toggle's title). Never set in previews.
+    var billingSeen: Bool { didSet { if billingSeen != oldValue { save(billingSeen, "billingSeen") } } }
     /// Collapsed panel sections (key `collapsedSections`).
     var collapse: CollapseSet { didSet { collapse.save(to: defaults, persist: persist) } }
     var collapsedSections: [String] { collapse.encoded }
@@ -30,6 +32,7 @@ final class Prefs {
         showDailyBudget = defaults.object(forKey: "showDailyBudget") as? Bool ?? true
         animateIcon = defaults.object(forKey: "animateIcon") as? Bool ?? true
         gatewayPatterns = defaults.stringArray(forKey: "gatewayPatterns") ?? []
+        billingSeen = defaults.object(forKey: "billingSeen") as? Bool ?? false
         collapse = persist ? CollapseSet.load(from: defaults) : CollapseSet()
     }
 
