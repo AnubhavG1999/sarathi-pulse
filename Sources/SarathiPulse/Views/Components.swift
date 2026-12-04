@@ -197,6 +197,10 @@ struct Sparkline: View {
     private var dot = State(initialValue: 0.0)
     private var axisColor: Color { Theme.axisText(contrast) }
 
+    init(values: [Double], budget: Double?, tipLabel: String = "7-day spend") {
+        self.values = values; self.budget = budget; self.tipLabel = tipLabel
+    }
+
     var body: some View {
         let final = preview || reduce
         let maxV = values.max() ?? 0
@@ -311,6 +315,10 @@ struct PlanLineChart: View {
     private var trim = State(initialValue: 0.0)
     private var areaOn = State(initialValue: false)
     private var dot = State(initialValue: 0.0)
+
+    init(points: [PlanPoint], domain: ClosedRange<Date>, window: PlanWindow, pace: Double, now: Date = Date()) {
+        self.points = points; self.domain = domain; self.window = window; self.pace = pace; self.now = now
+    }
 
     nonisolated static let pad: CGFloat = 4
 

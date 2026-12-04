@@ -129,6 +129,8 @@ struct Entrance: ViewModifier {
     @Environment(PanelUIState.self) private var ui
     private var shown = State(initialValue: false)
 
+    init(index: Int) { self.index = index }
+
     func body(content: Content) -> some View {
         let on = shown.wrappedValue || preview
         content
@@ -215,6 +217,8 @@ struct ProgressRing: View {
     @Environment(\.isPreview) private var preview
     @Environment(PanelUIState.self) private var ui
     private var angle = State(initialValue: 0.0)
+
+    init() {}
     private var spinning: Bool { ui.panelOpen && !reduce && !preview }
     var body: some View {
         ZStack {

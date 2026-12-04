@@ -233,6 +233,10 @@ struct RestartPill: View {
     private var shakes = State(initialValue: 0.0)
     private var flash = State(initialValue: 0.0)
 
+    init(controller: RestartController, phase: RestartController.Phase, forced: Bool) {
+        self.controller = controller; self.phase = phase; self.forced = forced
+    }
+
     private var key: String {
         switch phase { case .idle: "idle"; case .confirming: "confirming"; case .restarting: "restarting"; case .success: "success"; case .failure, .notFound: "failure" }
     }

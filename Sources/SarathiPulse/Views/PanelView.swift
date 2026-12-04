@@ -27,6 +27,8 @@ struct PanelView: View {
     private var chromeState = State<CGFloat>(initialValue: 100)
     var preview = false
 
+    init(preview: Bool = false) { self.preview = preview }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Radius.panel, style: .continuous)
         let ui = model.ui
@@ -154,6 +156,8 @@ struct KeyCommands: ViewModifier {
     @Environment(PulseModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var focus = FocusState<Bool>()
+
+    init(enabled: Bool) { self.enabled = enabled }
     func body(content: Content) -> some View {
         if enabled {
             content.focusable().focusEffectDisabled()
@@ -206,6 +210,8 @@ struct HeaderView: View {
     @Environment(\.accessibilityReduceMotion) private var reduce
     private var spin = State(initialValue: 0.0)
     private var glyph = State(initialValue: false)
+
+    init() {}
 
     var body: some View {
         let snap = model.snapshot
@@ -281,6 +287,8 @@ struct StatusGlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(PanelUIState.self) private var ui
     private var phaseState = State(initialValue: false)
+
+    init(color: Color, active: Bool) { self.color = color; self.active = active }
     private var phase: Bool { phaseState.wrappedValue }
     /// Breathing runs only while active AND the panel is open.
     private var animating: Bool { active && ui.panelOpen && !reduceMotion }
@@ -312,6 +320,8 @@ struct RightNowCard: View {
     @Environment(PanelUIState.self) private var ui
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var sheen = State(initialValue: false)
+
+    init(rn: RightNow) { self.rn = rn }
 
     private var since: Date? { (rn.kind == .session || rn.kind == .helpers) ? model.liveTracker.liveSince(rn.liveIDs) : rn.since }
 
