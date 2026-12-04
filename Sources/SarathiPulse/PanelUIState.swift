@@ -19,7 +19,7 @@ final class PanelUIState {
     private(set) var kb = KeyboardFocusModel()
     /// Message shown by the toast ("Copied" by default).
     private(set) var toastText = "Copied"
-    @ObservationIgnored private var controls: [(id: String, action: () -> Void)] = []
+    @ObservationIgnored private var controls: [(id: String, enabled: Bool, action: () -> Void)] = []
     /// Preview only (`--restart-phase`): display this phase instead of the controller's.
     var restartPhaseOverride: RestartController.Phase?
 
@@ -42,19 +42,24 @@ final class PanelUIState {
     }
 
     // Keyboard navigation (Tab / arrows); controls register in layout order.
-    func register(_ id: String, action: @escaping () -> Void) {
+    func register(_ id: String, enabled: Bool = true, action: @escaping () -> Void) {
         guard KeyboardPolicy.isKeyboardReachable(id), KeyboardPolicy.isInteractive(id) else { return }   // restart is mouse-only, always
         controls.removeAll { $0.id == id }
-        controls.append((id, action))
+        controls.append((id, enabled, action))
     }
     func unregister(_ id: String) { controls.removeAll { $0.id == id } }
-    var focusOrder: [String] { KeyboardPolicy.focusOrder(controls.map(\.id)) }
+    /// A disabled control (a stepper at its limit, Reset with nothing to reset) stays registered but is skipped by Tab.
+    func setEnabled(_ id: String, _ enabled: Bool) {
+        guard let i = controls.firstIndex(where: { $0.id == id }) else { return }
+        controls[i].enabled = enabled
+    }
+    var focusOrder: [String] { KeyboardPolicy.focusOrder(controls.map(\.id), disabled: Set(controls.filter { !$0.enabled }.map(\.id))) }
     func keyTab(reverse: Bool) { kb.tab(order: focusOrder, reverse: reverse) }
     func keyArrow(forward: Bool) { kb.arrow(order: focusOrder, forward: forward) }
     func mouseActivity() { if kb.focusedID != nil { kb.mouseActivity() } }
     /// Return/Space on the keyboard-focused control.
     func activateFocused() -> Bool {
-        guard let id = kb.focusedID, KeyboardPolicy.isKeyboardReachable(id), let c = controls.first(where: { $0.id == id }) else { return false }
+        guard let id = kb.focusedID, KeyboardPolicy.isKeyboardReachable(id), let c = controls.first(where: { $0.id == id }), c.enabled else { return false }
         c.action(); return true
     }
     func forceKeyboardFocusForPreview(_ id: String) { kb.tab(order: [id]) }
@@ -88,6 +93,7 @@ final class PanelUIState {
     func apply(_ f: PreviewFlags) {
         if let d = f.drawer { drawer.toggle(d) }
         if f.toast { forceToastForPreview() }
+        if f.settings { settingsOpen = true }
         restartPhaseOverride = f.restartPhase.flatMap {
             switch $0 {
             case "confirming": .confirming

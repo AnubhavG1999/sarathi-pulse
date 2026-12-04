@@ -35,7 +35,17 @@ public enum KeyboardPolicy {
     /// Static, non-interactive rows: never focusable, never hover-highlighted, never copyable.
     public static let nonInteractivePrefixes = ["header.", "health.", "comingUp.row.", "spend.line", "restart.copy.static"]
     public static func isInteractive(_ id: String) -> Bool { !nonInteractivePrefixes.contains { id.hasPrefix($0) } }
-    public static func focusOrder(_ ids: [String]) -> [String] { ids.filter { isKeyboardReachable($0) && isInteractive($0) } }
+    /// Settings controls sit below the footer, so they always come last, in their layout order (`SettingsLogic.controlIDs`),
+    /// whatever order they registered in (the budget stepper appears later, when "Show daily budget" is switched on).
+    /// `disabled` ids (a stepper button at its limit, Reset with nothing to reset) are skipped: they show no focus ring.
+    public static func focusOrder(_ ids: [String], disabled: Set<String> = []) -> [String] {
+        let reachable = ids.filter { isKeyboardReachable($0) && isInteractive($0) && !disabled.contains($0) }
+        let settings = reachable.filter { $0.hasPrefix("settings.") }
+        guard !settings.isEmpty else { return reachable }
+        func rank(_ id: String) -> Int { SettingsLogic.controlIDs.firstIndex(of: id) ?? SettingsLogic.controlIDs.count }
+        let ordered = settings.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
+        return reachable.filter { !$0.hasPrefix("settings.") } + ordered
+    }
     /// RestartPill's guard: act only on a physical left mouse-up (never a key event or synthesized activation).
     public static func isRealMouseUp(isLeftMouseUp: Bool) -> Bool { isLeftMouseUp }
 }

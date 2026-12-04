@@ -97,6 +97,7 @@ struct PulseButton<Label: View>: View {
     var keyboard = true
     let action: () -> Void
     @ViewBuilder var label: Label
+    @Environment(\.isEnabled) private var enabled
     @Environment(PanelUIState.self) private var ui
 
     var body: some View {
@@ -112,7 +113,8 @@ struct PulseButton<Label: View>: View {
                 .accessibilityHint(a11yHint ?? "")
                 .accessibilityAddTraits(isHeader ? [.isHeader] : [])
                 .focusable(keyboard)
-                .onAppear { if keyboard { ui.register(id, action: action) } }
+                .onAppear { if keyboard { ui.register(id, enabled: enabled, action: action) } }
+                .onChange(of: enabled) { _, now in if keyboard { ui.setEnabled(id, now) } }
                 .onDisappear { if keyboard { ui.unregister(id) } }
         }
     }

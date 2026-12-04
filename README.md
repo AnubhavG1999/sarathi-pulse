@@ -72,9 +72,9 @@ Click any card but Idle for a details drawer (elapsed, started, step, ETA, sourc
 - "Memory recalls N · Blocked N today" (only with `logs/sarathi-graph.log`).
 - A red dot by the title when the gateway is down or a job has failed.
 
-**Spend** (dollars and API-key modes). A 7 day sparkline (with the budget line when shown) and "Today $5.60 · Fresh 268 · Out 61k · Cached 20M": Fresh is new input tokens, Out is output tokens, Cached is history re-read from cache. An info glyph marks a partial day (the app started mid-day or was off across midnight).
+**Spend** (dollars and API-key modes). A 7 day sparkline (faint gridlines, the week's highest day and $0 on the right, and the budget line when shown) and "Today $5.60 · Fresh 268 · Out 61k · Cached 20M": Fresh is new input tokens, Out is output tokens, Cached is history re-read from cache. An info glyph marks a partial day (the app started mid-day or was off across midnight).
 
-**Plan usage** (plan mode, replaces Spend). One row per window (Session, Week, Opus week, ...) with a bar, the percentage and "resets in 2h 30m" or "resets Fri 2:13 PM"; "reset · waiting for update" once the reset time has passed. Usage older than 30 minutes is dimmed ("as of 40m ago"); older than 6 hours it is hidden. Below the rows, a chart of used % (0 to 100%) against a dotted even-pace diagonal, with a dot at now; above the diagonal means faster than an even pace. It appears once there are two readings. The last line, "API value today $1.91 · ...", is what today's subscription turns would cost at API list prices, from Hermes's own estimates. It is not money spent.
+**Plan usage** (plan mode, replaces Spend). One row per window (Session, Week, Opus week, ...) with a bar, the percentage and "resets in 2h 30m" or "resets Fri 2:13 PM"; "reset · waiting for update" once the reset time has passed. Usage older than 30 minutes is dimmed ("as of 40m ago"); older than 6 hours it is hidden. Below the rows, a chart of used % (0 to 100%) against a dotted even-pace diagonal; above the diagonal means faster than an even pace. It has a y axis (faint gridlines every 25%, 0/50/100% labels on the right), day labels along the bottom for a weekly window (hour ticks for a 5 hour window, in your locale and time zone), and a dot at now with its value ("42%"), which turns amber when above pace or at 80%. It appears once there are two readings. The last line, "API value today $1.91 · ...", is what today's subscription turns would cost at API list prices, from Hermes's own estimates. It is not money spent.
 
 **Footer.** Hermes (opens the Hermes desktop app), Logs (reveals `<Hermes folder>/logs` in Finder), Quit, and the gear for Settings.
 
@@ -130,7 +130,7 @@ Or build from source (Apple silicon, Swift 6 toolchain):
 ./build.sh
 ```
 
-This creates `build/Sarathi Pulse.app` (version 1.1.0, build 1 unless `VERSION` / `BUILD` are set), ad-hoc signed.
+This creates `build/Sarathi Pulse.app` (version 1.2.0, build 1 unless `VERSION` / `BUILD` are set), ad-hoc signed.
 
 ### Billing writer (optional)
 
@@ -145,9 +145,9 @@ With a custom `HERMES_HOME`, copy it to `$HERMES_HOME/scripts/` instead (Hermes 
 
 ## Settings
 
-Open from the gear, Command-, in the panel, or Settings... in the right-click menu:
+Open from the gear, Command-, in the panel, or Settings... in the right-click menu. Settings slide open under the footer as one more section, with a switch or a - / + stepper on each row; click a switch row anywhere (the budget and folder rows respond only to their buttons), or Tab to a control and press Return or Space:
 
-- Show daily budget, and the amount ($1 to $500, default $8). Not used in plan mode; in API-key mode it applies to API-key spend only.
+- Show daily budget, and the amount ($1 to $500 in $1 steps, default $8). Not used in plan mode; in API-key mode it applies to API-key spend only.
 - Show spend in menu bar (titled "Show spend or plan usage in menu bar" once a billing file has named a mode)
 - Animate icon (the ripple)
 - Open at login (may need approval in System Settings > Login Items)
@@ -290,6 +290,7 @@ Render the panel from fixtures, without touching a real Hermes folder:
 ```
 
 - `--root` is required. `fixtures/hermes-plan` and `fixtures/hermes-fallback` add a billing file; `--seed-history fixtures/variants/plan_history.json` gives the plan chart a line (in memory only).
+- `--settings` renders the panel with Settings open (preview only; `scripts/render_previews.sh` produces `docs/screenshots/panel-settings-{dark,light}.png` with it).
 - `bash scripts/render_previews.sh` renders every screenshot in `docs/screenshots`.
 - `--render-icons out.png` renders the icon sheet; `--render-menubar out.png` the menu bar item per mode. Neither reads a Hermes folder.
 

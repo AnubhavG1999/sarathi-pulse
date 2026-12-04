@@ -125,7 +125,6 @@ def win(id_, label, pct, resets, period):
 PLAN_WINDOWS = [
     win("session", "Session", 41.0, T0 + 9000, 18000),
     win("week", "Week", 62.0, T0 + 4 * DAY, WEEK),
-    win("opus_week", "Opus week", 30.0, T0 + 4 * DAY, WEEK),
 ]
 plan = {"version": 1, "updated_at": iso(T0 - 60), "mode": "subscription", "provider": "anthropic", "label": "Claude subscription",
         "fallback": None, "usage": {"fetched_at": iso(T0 - 160), "windows": PLAN_WINDOWS}}
@@ -135,8 +134,7 @@ fallback = {"version": 1, "updated_at": T0 - 60, "mode": "api_key", "provider": 
             "fallback": {"active": True, "since": T0 - 1800, "until": iso(T0 + 9000), "reason": "five_hour"},
             "usage": {"fetched_at": iso(T0 - 2400), "windows": [
                 win("session", "Session", 100.0, T0 + 9000, 18000),
-                win("week", "Week", 64.0, T0 + 4 * DAY, WEEK),
-                win("opus_week", "Opus week", 31.0, T0 + 4 * DAY, WEEK)]}}
+                win("week", "Week", 64.0, T0 + 4 * DAY, WEEK)]}}
 w(HF + "/notes/pulse_billing.json", json.dumps(fallback, indent=1))
 
 # Variants (parsing edge cases).

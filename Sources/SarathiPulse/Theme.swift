@@ -29,6 +29,17 @@ enum Theme {
     static let innerTop = dyn(NSColor(white: 1, alpha: 0.18), NSColor(white: 1, alpha: 0.55))
     static let innerBottom = dyn(NSColor(white: 1, alpha: 0.08), NSColor(white: 1, alpha: 0.25))
     static var focusRing: Color { accentStart.opacity(0.9) }
+    /// Chart gridlines: fainter than `hairline`, so the 0% baseline and the dotted pace line stay the strongest guides.
+    private static let gridlineNormal = dyn(NSColor(white: 1, alpha: 0.055), NSColor(white: 0, alpha: 0.05))
+    private static let gridlineIncreased = dyn(NSColor(white: 1, alpha: 0.12), NSColor(white: 0, alpha: 0.12))
+    /// Increase Contrast raises the gridline alpha to about 0.12.
+    static func gridline(_ contrast: ColorSchemeContrast) -> Color { contrast == .increased ? gridlineIncreased : gridlineNormal }
+    /// Axis label colour: tertiary normally, secondary with Increase Contrast.
+    static func axisText(_ contrast: ColorSchemeContrast) -> Color { contrast == .increased ? textSecondary : textTertiary }
+    /// Settings switch track when off.
+    static let switchOff = dyn(NSColor(white: 1, alpha: 0.16), NSColor(white: 0, alpha: 0.11))
+    /// Chart axis labels (9 pt, tertiary).
+    static let axisLabel = Font.system(size: 9).monospacedDigit()
     /// Preview-only flat stand-in for glass: translucent, subtle top-to-bottom gradient (the live app uses the system material).
     static var previewGlass: LinearGradient {
         LinearGradient(colors: [dyn(NSColor(white: 1, alpha: 0.16), NSColor(white: 1, alpha: 0.62)), dyn(NSColor(white: 1, alpha: 0.07), NSColor(white: 1, alpha: 0.42))], startPoint: .top, endPoint: .bottom)

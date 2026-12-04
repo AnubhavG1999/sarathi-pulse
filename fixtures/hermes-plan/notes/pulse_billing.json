@@ -21,13 +21,6 @@
     "used_percent": 62.0,
     "resets_at": "2026-09-25T14:13:20+00:00",
     "period_seconds": 604800
-   },
-   {
-    "id": "opus_week",
-    "label": "Opus week",
-    "used_percent": 30.0,
-    "resets_at": "2026-09-25T14:13:20+00:00",
-    "period_seconds": 604800
    }
   ]
  }

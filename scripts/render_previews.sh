@@ -15,6 +15,8 @@ for a in dark light; do
   "$BIN" --render-preview "$OUT/panel-plan-$a.png" --root fixtures/hermes-plan \
     --seed-history fixtures/variants/plan_history.json --appearance "$a" --now "$NOW"
   "$BIN" --render-preview "$OUT/panel-fallback-$a.png" --root fixtures/hermes-fallback --appearance "$a" --now "$NOW"
+  "$BIN" --render-preview "$OUT/panel-settings-$a.png" --root fixtures/hermes-plan --settings \
+    --seed-history fixtures/variants/plan_history.json --appearance "$a" --now "$NOW"
 done
 
 # Menu bar item in each billing mode (plan, plan at the warn level, API-key fallback, dollars), dark and light bars.

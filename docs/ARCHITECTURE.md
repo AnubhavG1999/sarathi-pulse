@@ -26,7 +26,7 @@
 
 ## Plan chart
 
-`PlanChart` (pure) picks the window (the week if it has a period and reset time, else the most-used window), builds the series from `planHours` plus the live reading, and computes the pace diagonal. The y axis is fixed at 0 to 100%. The live point sits at `usage.fetched_at`, not at now, and the ledger bucket for that fetch's hour is dropped so one fetch never counts twice. The pace input uses the clock floored to the minute. `PlanChart.isDrawable` hides the chart below two points. The view is `PlanLineChart`.
+`PlanChart` (pure) picks the window (the week if it has a period and reset time, else the most-used window), builds the series from `planHours` plus the live reading, and computes the pace diagonal. The y axis is fixed at 0 to 100%. The live point sits at `usage.fetched_at`, not at now, and the ledger bucket for that fetch's hour is dropped so one fetch never counts twice. The pace input uses the clock floored to the minute. `PlanChart.isDrawable` hides the chart below two points. The view is `PlanLineChart`. Its axes and callout come from `ChartAxis` (pure, in PulseCore): `percentTicks` (25% gridlines, labels thinned to fit), `timeAxis` (local midnights with one weekday label per full day for a week, whole-hour ticks for shorter windows), `fitLabels` / `clampCenter` (labels never clip or overlap) and `calloutCenter` (value label above the dot, below it near 100%). `PaceStatus` compares the latest reading with pace at that reading's time and tints the callout. Settings rows use `SettingsLogic` (budget stepping, control ids); `KeyboardPolicy.focusOrder` always puts `settings.*` ids last, in layout order.
 
 ## Status item and custom panel
 

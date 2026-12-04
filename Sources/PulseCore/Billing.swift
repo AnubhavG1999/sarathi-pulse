@@ -246,7 +246,7 @@ public enum PlanText {
     public static let notReported = "Usage not reported yet"
     public static let resetWaiting = "reset · waiting for update"
     public static func asOf(_ age: String) -> String { "as of \(age)" }
-    public static let chartTooltip = "Used % so far (line) against an even pace (dotted). Dot = now."
+    public static let chartTooltip = "Used % so far (line) against an even pace (dotted). Dot = now; its label turns amber above pace or at 80%."
     public static let paceLegend = "pace"
     /// Collapsed plan section summary under the API-key fallback (explains the amber dot without expanding).
     public static let fallbackSummary = "On API key"
@@ -329,6 +329,14 @@ public enum PlanText {
     public static func chartTip(_ w: PlanWindow, pace: Double) -> String {
         let unit = w.id == "session" ? "session" : "week"
         return "\(w.label): \(menuBar(w)) used, \(Int(pace.rounded()))% of the \(unit) elapsed"
+    }
+
+    /// VoiceOver label of the chart: "Week: 42% used, 30% of the week elapsed, above pace, resets Wed 1 PM".
+    public static func chartAccessibility(_ w: PlanWindow, pace: Double, status: PaceStatus, now: Date,
+                                          calendar: Calendar = .current, locale: Locale = .current) -> String {
+        var t = chartTip(w, pace: pace) + ", " + status.phrase
+        if let r = w.resetsAt, r > now { t += ", " + resets(r, now: now, calendar: calendar, locale: locale) }
+        return t
     }
 }
 

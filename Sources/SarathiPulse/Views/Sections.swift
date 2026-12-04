@@ -357,7 +357,8 @@ struct PlanSection: View {
                case let pts = PlanChart.series(history: snap.planHistory[cw.id] ?? [], live: cw, now: now, fetchedAt: snap.billing?.usageFetchedAt),
                PlanChart.isDrawable(pts) {
                 // Pace uses the clock floored to the minute: the chart's inputs then change at most once a minute, not every poll.
-                PlanLineChart(points: pts, domain: dom, window: cw, pace: PlanChart.pace(at: PlanChart.paceClock(now), domain: dom))
+                let clock = PlanChart.paceClock(now)
+                PlanLineChart(points: pts, domain: dom, window: cw, pace: PlanChart.pace(at: clock, domain: dom), now: clock)
                     .padding(.top, 6)
                     .opacity(dimmed || plan.windows.contains(where: \.dimmed) ? 0.55 : 1)
             }

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0
+
+Chart and Settings polish. Still zero model tokens and no network access.
+
+- Plan usage chart: a y axis (faint gridlines every 25%, 0/50/100% labels in a right gutter), weekday labels for the weekly window and hour ticks for a 5 hour window (locale and time zone aware), a gradient line over a fuller area, and a "now" dot with a halo and a value label such as "42%". The label turns amber above pace or at 80% (100% is amber, never red), and the dot itself turns amber at 80%. It still draws in only when the panel opens, and Reduce Motion shows the final state.
+- VoiceOver reads the chart as the used percentage, the elapsed share of the window, above, on or below pace, and the reset time.
+- The 7 day spend sparkline gets the same faint gridlines, with the week's highest day and $0 on the right.
+- Settings now look like the rest of the panel: a section with icon rows, hairline dividers, compact switches in the accent colour and a - / + budget stepper instead of the default controls. It slides open like the other sections (a fade with Reduce Motion).
+- Every Settings row is keyboard reachable in top to bottom order after the footer buttons, with the usual hover, press and focus ring.
+
 ## 1.1.0
 
 Billing-mode awareness, from an optional `notes/pulse_billing.json`. Without that file nothing changes.

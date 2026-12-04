@@ -152,6 +152,7 @@ enum ToastTransition {
 struct KeyCommands: ViewModifier {
     let enabled: Bool
     @Environment(PulseModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduce
     private var focus = FocusState<Bool>()
     func body(content: Content) -> some View {
         if enabled {
@@ -184,7 +185,7 @@ struct KeyCommands: ViewModifier {
         }
         guard cmd else { return .ignored }
         switch p.characters {
-        case ",": withAnimation(Motion.layout) { ui.settingsOpen.toggle() }; return .handled
+        case ",": withAnimation(Motion.pick(reduce, Motion.layout)) { ui.settingsOpen.toggle() }; return .handled
         case "q": NSApp.terminate(nil); return .handled
         default: return .ignored
         }

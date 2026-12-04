@@ -10,7 +10,7 @@ APP="build/Sarathi Pulse.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/SarathiPulse"
-sed -e "s/__VERSION__/${VERSION:-1.1.0}/" -e "s/__BUILD__/${BUILD:-1}/" Resources/Info.plist.in > "$APP/Contents/Info.plist"
+sed -e "s/__VERSION__/${VERSION:-1.2.0}/" -e "s/__BUILD__/${BUILD:-1}/" Resources/Info.plist.in > "$APP/Contents/Info.plist"
 
 # Optional icon: failure must never fail the build.
 if command -v iconutil >/dev/null; then

@@ -1,1 +1,1 @@
-public let pulseCoreVersion = "1.1.0"
+public let pulseCoreVersion = "1.2.0"

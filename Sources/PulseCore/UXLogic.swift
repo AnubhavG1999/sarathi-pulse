@@ -70,6 +70,8 @@ public struct PreviewFlags: Sendable, Equatable {
     public var partial: String?
     /// `--seed-history <path>`: a spend history (v3 `SpendLedgerState` JSON) to seed the preview's in-memory ledger with.
     public var seedHistory: String?
+    /// `--settings`: render with the Settings drawer open.
+    public var settings = false
     public init() {}
 
     public static let restartPhases: Set<String> = ["confirming", "restarting", "success", "failure"]
@@ -92,6 +94,7 @@ public struct PreviewFlags: Sendable, Equatable {
         f.partial = value("--partial").flatMap { ["on", "off", "open"].contains($0) ? $0 : nil }
         f.restartPhase = value("--restart-phase").flatMap { restartPhases.contains($0) ? $0 : nil }
         f.seedHistory = value("--seed-history")
+        f.settings = args.contains("--settings")
         return f
     }
 }

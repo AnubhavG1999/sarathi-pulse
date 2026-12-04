@@ -47,8 +47,8 @@ private func planDisplay(_ ws: [PlanWindow]) -> BillingDisplay {
         #expect(f.mode == .subscription && f.provider == "anthropic" && f.label == "Claude subscription")
         #expect(f.updatedAt == Date(timeIntervalSince1970: T0 - 60) && f.fallback == nil)
         #expect(f.usageFetchedAt == Date(timeIntervalSince1970: T0 - 160))
-        #expect(f.windows.map(\.id) == ["session", "week", "opus_week"])
-        #expect(f.windows.map(\.usedPercent) == [41, 62, 30])
+        #expect(f.windows.map(\.id) == ["session", "week"])
+        #expect(f.windows.map(\.usedPercent) == [41, 62])
         #expect(f.windows[0].period == 18_000 && f.windows[1].period == 604_800)
         #expect(f.windows[1].resetsAt == Date(timeIntervalSince1970: T0 + 4 * 86_400))
     }
