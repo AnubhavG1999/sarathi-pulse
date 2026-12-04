@@ -73,7 +73,7 @@ public actor SnapshotLoader {
         let billing = gate("billing", paths.billing, now: now) { readBilling(paths.billing) }
         let display = BillingDeriver.display(billing, now: now)
         // The bucket follows the display, except that a subscription file that only just went stale keeps the plan bucket.
-        var spend = db.value.map { spend(for: $0, now: now, mode: BillingDeriver.attributionMode(billing, now: now)) } ?? Spend.empty
+        var spend = db.value.map { self.spend(for: $0, now: now, mode: BillingDeriver.attributionMode(billing, now: now)) } ?? Spend.empty
         // A no-op unless the writer fetched new plan usage.
         let recorded = SpendLedger.recordPlan(ledger, file: billing, now: now, calendar: calendar)
         if recorded.planLastFetch != ledger.planLastFetch {
