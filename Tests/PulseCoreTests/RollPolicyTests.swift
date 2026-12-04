@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import PulseCore
 
-@Suite struct Round18Tests {
+@Suite struct RollPolicyTests {
     @Test func rollsOnlyInsideWindow() {
         let t = Date(timeIntervalSince1970: 1000)
         #expect(RollPolicy.shouldRoll(openedAt: t, now: t, reduceMotion: false))

@@ -1,12 +1,17 @@
 import Foundation
 import SwiftUI
 
-/// Debug A/B switches (read once at startup). Default: everything on.
-/// Used to bisect CPU cost on a real machine:
+/// Diagnostic A/B switches (environment variables, read once at startup). Default: everything on.
+/// They are compiled into every build, release included; they only switch effects off, for measuring CPU cost:
 ///   SARATHI_NOHELP=1        no `.help` tooltips
 ///   SARATHI_NOHOVER=1       no hover effects
+///   SARATHI_NOONHOVER=1     no hover tracking at all
+///   SARATHI_NOGLASS=1       blur material instead of the macOS 26 glass
+///   SARATHI_NOROLL=1        no rolling digits
+///   SARATHI_NORIPPLE=1      no menu bar ripple
+///   SARATHI_NOTICK=1        no 1 s ticking of elapsed times
 ///   SARATHI_NORESIZEANIM=1  no animated panel resize
-///   SARATHI_NOODOMETER=1    seconds digits as plain Text (round-19 behaviour), not the Core Animation odometer
+///   SARATHI_NOODOMETER=1    seconds digits as plain Text instead of the Core Animation odometer
 enum FX {
     static let noHelp = ProcessInfo.processInfo.environment["SARATHI_NOHELP"] == "1"
     static let noHover = ProcessInfo.processInfo.environment["SARATHI_NOHOVER"] == "1"

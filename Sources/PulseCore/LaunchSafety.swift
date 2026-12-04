@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: Round 15: pre-release security hardening (pure parts)
+// MARK: Folder checks and launch safety (Logs, Hermes app, restart launcher)
 
 public enum FolderChecks {
     private static func values(_ url: URL) -> URLResourceValues? {
@@ -25,14 +25,29 @@ public enum LogsFolder {
     public static let unavailableMessage = "Logs folder not available"
 }
 
-public enum SavedFolder {
-    public static let invalidMessage = "Saved Hermes folder not found, using the default"
-    /// True when a folder is saved but is no longer a valid Hermes folder.
-    public static func isStale(saved: String?, isValid: (String) -> Bool = HermesHomeResolver.defaultIsValid) -> Bool {
-        guard let s = saved, !s.isEmpty else { return false }
-        return !isValid(URL(fileURLWithPath: (s as NSString).expandingTildeInPath).standardizedFileURL.path)
+// MARK: Hermes desktop app
+
+public enum HermesApp {
+    public static let bundleID = "com.nousresearch.hermes"
+    public static let notFoundMessage = "Hermes desktop app not found"
+    public static let tooltip = "Open the Hermes desktop app"
+
+    /// Order: Launch Services lookup by bundle identifier, then the source-build path under the Hermes root, which is
+    /// used only when the root is exactly `$HOME/.hermes` and the path is a real `.app` package (not a symlink).
+    /// The URL is only ever opened, never executed with arguments.
+    public static func resolve(bundleLookup: () -> URL?, root: URL, home: String = NSHomeDirectory(),
+                               env: [String: String] = ProcessInfo.processInfo.environment,
+                               excludedFolders: [String] = [],
+                               isRealPackage: (URL) -> Bool = { FolderChecks.isRealAppPackage($0) }) -> URL? {
+        // A Launch Services hit inside the chosen folder or HERMES_HOME is never opened.
+        if let u = bundleLookup(), !excludedFolders.contains(where: { !$0.isEmpty && HermesBinary.inside(u.path, $0) }) { return u }
+        guard LauncherPolicy.useRealLauncher(rootOverride: nil, env: env, home: home, resolvedRoot: root.path) else { return nil }
+        let p = root.appendingPathComponent("hermes-agent/apps/desktop/release/mac-arm64/Hermes.app")
+        return isRealPackage(p) ? p : nil
     }
 }
+
+// MARK: Restart launcher guard
 
 /// Runs the real launcher only for a real binary path and only while the decision made at the start of the attempt
 /// still holds (`allowReal` is deliberately read at both decision points: binary resolution and launch);
@@ -49,22 +64,5 @@ public struct GuardedLauncher: ProcessLauncher {
         if spec.executable.contains("/dry-run/") { return LaunchResult(exitCode: dryRunSucceeds ? 0 : 1) }
         guard allowReal() else { return LaunchResult(exitCode: 1) }
         return await real.run(spec)
-    }
-}
-
-extension SpendHistoryStore {
-    /// Best effort, never throws: removes `spend-<hash>.json` files (not the legacy `spend.json`, not `keeping`) last
-    /// modified more than `days` days ago.
-    public static func prune(directory: URL, keeping: URL, now: Date = Date(), days: Int = 30) {
-        let fm = FileManager.default
-        guard let items = try? fm.contentsOfDirectory(at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .isRegularFileKey]) else { return }
-        let cutoff = now.addingTimeInterval(-Double(days) * 86400)
-        for u in items {
-            let n = u.lastPathComponent
-            guard n.hasPrefix("spend-"), n.hasSuffix(".json"), u.standardizedFileURL != keeping.standardizedFileURL else { continue }
-            guard let v = try? u.resourceValues(forKeys: [.contentModificationDateKey, .isRegularFileKey]), v.isRegularFile == true,
-                  let m = v.contentModificationDate, m < cutoff else { continue }
-            try? fm.removeItem(at: u)
-        }
     }
 }

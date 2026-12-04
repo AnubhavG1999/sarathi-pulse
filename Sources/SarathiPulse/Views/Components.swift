@@ -102,7 +102,7 @@ struct LiveElapsed: View {
     }
 }
 
-/// Elapsed time as two pieces: the minute/hour part rolls (changes at most once a minute), the seconds part is plain
+/// Elapsed time as two pieces: the minute/hour part rolls (changes at most once a minute), the seconds part is
 /// an `OdometerText` (Core Animation, render-server roll) instead of a SwiftUI animation.
 struct ElapsedText: View {
     let seconds: TimeInterval

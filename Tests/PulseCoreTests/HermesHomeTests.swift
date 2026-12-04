@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import PulseCore
 
-@Suite struct Round14Tests {
+@Suite struct HermesHomeTests {
     let home = "/Users/x"
     func valid(_ ok: Set<String>) -> (String) -> Bool { { ok.contains($0) } }
 

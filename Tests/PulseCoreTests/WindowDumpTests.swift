@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import PulseCore
 
-@Suite struct Round10Tests {
+@Suite struct WindowDumpAndContrastTests {
     @Test func backdropFlagParses() {
         #expect(PreviewFlags.parse(["--backdrop", "photo"]).backdrop == .photo)
         #expect(PreviewFlags.parse(["--backdrop", "light"]).backdrop == .light)

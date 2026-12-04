@@ -39,15 +39,16 @@ import Foundation
     }
 }
 
-@Suite struct Round9LabelTests {
+@Suite struct PanelTextTests {
     @Test func healthLines() {
         let ok = CronSummary(comingUp: [], runningNow: [], failed: [], recentFailures: [], everyCount: 3, everyFailed: 0)
         #expect(ok.healthLine == "3 background watchers · all OK")
         let bad = CronSummary(comingUp: [], runningNow: [], failed: [], recentFailures: [], everyCount: 3, everyFailed: 1)
         #expect(bad.healthLine == "3 background watchers · 1 failing")
         #expect(HealthText.locked(3) == "3 chats locked")
-        #expect(HealthText.lockedTooltip == "People currently blocked from messaging Sarathi (the allowlist).")
-        #expect(HealthText.watchersTooltip.hasPrefix("Short-interval jobs (usage guard, escalation watch, cost watch)."))
+        #expect(HealthText.lockedTooltip == "Chats currently locked or blocked, as listed in notes/locked.json.")
+        #expect(HealthText.watchersTooltip.hasPrefix("Short-interval background jobs (schedules starting with \"every\")."))
+        #expect(!HealthText.memoryTooltip.contains("Sarathi") && HealthText.memoryTooltip.contains("memory plugin"))
     }
     @Test func spendLine() {
         #expect(spendLineText(today: "$1.95", input: "430k", output: "26k", cache: "925k") == "Today $1.95 · Fresh 430k · Out 26k · Cached 925k")
@@ -101,7 +102,7 @@ import Foundation
     }
 }
 
-@Suite struct Round16Tests {
+@Suite struct ShellWrapperTests {
     @Test func shellWrapperIgnored() {
         let rows = ProcessScanner.parsePS("""
         100 09:15 bash -c cd /Users/x/pulse-hook; claude -p build

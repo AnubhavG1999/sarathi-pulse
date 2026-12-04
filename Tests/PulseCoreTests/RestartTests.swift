@@ -86,6 +86,9 @@ func makeController(_ w: FakeWorld, result: LaunchResult = LaunchResult(exitCode
         let w = FakeWorld(); w.pidAfterSleeps = (1, 200)
         let c = makeController(w)
         c.tap(); c.tap(); await c.task?.value
+        // The launch finishes in its own task (and restarts the cooldown from its end): wait for it before moving the clock.
+        for _ in 0..<1000 where c.launchInFlight { await Task.yield() }
+        #expect(!c.launchInFlight)
         #expect(c.isDisabled)
         #expect(!c.tap())                // within 30 s of the attempt
         #expect(w.specs.count == 1)

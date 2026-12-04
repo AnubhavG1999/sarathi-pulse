@@ -1,16 +1,7 @@
 import Foundation
 import CoreGraphics
 
-// MARK: Round 11: own status item + panel (pure parts)
-
-/// Text of the info glyph next to the spend line; nil once a full day has been observed.
-public enum PartialNote {
-    public static func text(partialSince: Date?, calendar: Calendar = .current, locale: Locale = .current) -> String? {
-        guard let p = partialSince else { return nil }
-        let f = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
-        return "Counted since \(p.formatted(f)), when the app started watching. Totals are complete from the next midnight."
-    }
-}
+// MARK: Panel placement and sizing (pure parts)
 
 /// Where the panel goes: right-aligned under the status item, 4 pt below the menu bar, clamped to the visible frame.
 /// All rects are in AppKit screen coordinates (origin bottom-left).
@@ -44,6 +35,16 @@ public enum PanelPlacement {
         y = max(y, visible.minY + margin)
         return CGRect(x: x, y: y, width: w, height: h)
     }
+}
+
+public enum PanelSizing {
+    public static let width: CGFloat = 320
+    public static let preferredMaxHeight: CGFloat = 560
+    /// Tallest the panel may be on this screen: the preferred cap, but never more than the visible frame minus margins.
+    public static func maxHeight(visibleHeight: CGFloat) -> CGFloat {
+        max(120, min(preferredMaxHeight, visibleHeight - 2 * PanelPlacement.margin))
+    }
+    public static func displayHeight(content: CGFloat, maxHeight: CGFloat) -> CGFloat { min(content, maxHeight) }
 }
 
 /// Debug flag `--open-panel`: opens the panel ~2 s after launch; honoured only together with `--root` (fixtures).

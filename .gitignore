@@ -1,21 +1,9 @@
 .build/
 build/
 previews/
-ref/
 .swiftpm/
 xcuserdata/
 .DS_Store
 *.err
+# Stray JSON at the repo root (e.g. copies of real Hermes files) must never be committed.
 /*.json
-FACTS_*.md
-REVIEW*.md
-BRIEF.md
-SPEC.md
-UX_SPEC.md
-TWEAKS_QUEUE.md
-FILES.txt
-UXFILES.txt
-scripts/apply_*.py
-scripts/fix_dup.py
-scripts/render_r*.sh
-scripts/prep_measure.sh

@@ -1,6 +1,6 @@
 import Foundation
 
-// MARK: Round 10: native-looking window (pure parts)
+// MARK: Preview backdrop, window debug report, contrast math
 
 public enum PreviewBackdrop: String, Sendable, CaseIterable { case light, dark, photo }
 

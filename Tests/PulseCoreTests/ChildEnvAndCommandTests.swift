@@ -2,18 +2,18 @@ import Testing
 import Foundation
 @testable import PulseCore
 
-@Suite struct Round17Tests {
+@Suite struct ChildEnvAndCommandTests {
     @Test func childEnvPinsHermesHome() {
         let env = SystemLauncher.childEnvironment(base: ["HERMES_HOME": "/tmp/evil", "HERMES_ROOT": "/tmp/evil", "PATH": "x"], path: "p", home: "/Users/me")
         #expect(env["HERMES_HOME"] == "/Users/me/.hermes" && env["HERMES_ROOT"] == nil && env["PATH"] == "p")
     }
     @Test func bundleLookupInsideExcludedFolderRejected() {
-        let inside = URL(fileURLWithPath: "/tmp/r17-chosen/Hermes.app")
+        let inside = URL(fileURLWithPath: "/tmp/pulse-chosen/Hermes.app")
         let ok = URL(fileURLWithPath: "/Applications/Hermes.app")
         let root = URL(fileURLWithPath: "/Users/x/.hermes")
-        #expect(HermesApp.resolve(bundleLookup: { inside }, root: root, home: "/Users/x", env: [:], excludedFolders: ["/tmp/r17-chosen"], isRealPackage: { _ in false }) == nil)
+        #expect(HermesApp.resolve(bundleLookup: { inside }, root: root, home: "/Users/x", env: [:], excludedFolders: ["/tmp/pulse-chosen"], isRealPackage: { _ in false }) == nil)
         #expect(HermesApp.resolve(bundleLookup: { inside }, root: root, home: "/Users/x", env: [:], excludedFolders: ["", "/tmp/other"], isRealPackage: { _ in false }) == inside)
-        #expect(HermesApp.resolve(bundleLookup: { ok }, root: root, home: "/Users/x", env: [:], excludedFolders: ["/tmp/r17-chosen"], isRealPackage: { _ in false }) == ok)
+        #expect(HermesApp.resolve(bundleLookup: { ok }, root: root, home: "/Users/x", env: [:], excludedFolders: ["/tmp/pulse-chosen"], isRealPackage: { _ in false }) == ok)
     }
     @Test func dashCOnlyForShells() {
         for c in ["claude -c", "python3 -c print(1)", "tool -vc", "claude -p hi"] { #expect(!Sanitizer.isShellWrapper(c), "\(c)") }
@@ -23,7 +23,7 @@ import Foundation
         #expect(Sanitizer.effectiveCommand("cd ~/proj && npm run dev") == "npm run dev")
         #expect(Sanitizer.effectiveCommand("(cd /x; claude -p hi)") == "claude -p hi")
         #expect(Sanitizer.effectiveCommand("{ cd /x; claude -p hi; }") == "claude -p hi")
-        let u = FileManager.default.temporaryDirectory.appendingPathComponent("procs17-\(UUID().uuidString).json")
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("procs-\(UUID().uuidString).json")
         try Data(#"[{"command":"cd ~/proj && npm run dev","status":"running"},{"command":"cd ~/.hermes/cache/scratch/pulse-hook; claude -p x","status":"running"},{"command":"cd","status":"running"},{"command":"bash -lc foo","status":"running"}]"#.utf8).write(to: u)
         defer { try? FileManager.default.removeItem(at: u) }
         #expect((readProcesses(u, now: Date()).value ?? []).map(\.name) == ["npm", "claude"])

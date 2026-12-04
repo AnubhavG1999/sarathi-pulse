@@ -2,7 +2,7 @@ import Testing
 import Foundation
 @testable import PulseCore
 
-@Suite struct Round15FolderTests {
+@Suite struct FolderCheckTests {
     func mk(_ d: URL, _ name: String, dir: Bool = false, body: String = "x") -> URL {
         let u = d.appendingPathComponent(name)
         if dir { try? FileManager.default.createDirectory(at: u, withIntermediateDirectories: true) } else { try? body.write(to: u, atomically: true, encoding: .utf8) }
@@ -69,7 +69,7 @@ import Foundation
     }
 }
 
-@Suite struct Round15BinaryTests {
+@Suite struct BinaryLookupTests {
     let home = "/Users/x"
     func hit(_ s: Set<String>) -> (String) -> Bool { { s.contains($0) } }
 
@@ -118,7 +118,7 @@ private struct SpyLauncher: ProcessLauncher {
 }
 private final class Counter: @unchecked Sendable { private let l = NSLock(); private var n = 0; func bump() { l.lock(); n += 1; l.unlock() }; var value: Int { l.lock(); defer { l.unlock() }; return n } }
 
-@Suite struct Round15LauncherTests {
+@Suite struct GuardedLauncherTests {
     func spec(_ exe: String) -> LaunchSpec { LaunchSpec(executable: exe, arguments: ["gateway", "restart"], stdin: "", path: "/usr/bin", timeout: 5) }
 
     @Test func dryRunPathNeverReachesRealLauncher() async {
@@ -136,7 +136,7 @@ private final class Counter: @unchecked Sendable { private let l = NSLock(); pri
     }
 }
 
-@Suite struct Round15PruneTests {
+@Suite struct SpendHistoryPruneTests {
     @Test func prunesOnlyOldSpendHashFiles() throws {
         let d = tempDir(); defer { try? FileManager.default.removeItem(at: d) }
         let fm = FileManager.default
@@ -161,7 +161,7 @@ private final class Counter: @unchecked Sendable { private let l = NSLock(); pri
     }
 }
 
-@Suite struct Round15MinimalRootTests {
+@Suite struct MinimalRootTests {
     @Test func rootWithOnlyStateDB() async throws {
         let d = tempDir(); defer { try? FileManager.default.removeItem(at: d) }
         _ = makeDB(sqlFile: Fx.root.appendingPathComponent("state.sql"), in: d, wal: false)

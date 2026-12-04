@@ -165,7 +165,7 @@ private func approx(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 1e-9 }
 
     @Test func tooltip() {
         let t = SpendPresentation.menuBarTooltip(partialSince: nil)
-        #expect(t == "Sarathi's API spend today (chat, helpers, scheduled jobs). Claude Code builds are not included.")
+        #expect(t == "Hermes API spend today (chat, helpers, scheduled jobs). Claude Code builds are not included.")
         let p = SpendPresentation.menuBarTooltip(partialSince: day(10, 0, 4), calendar: cal, locale: Locale(identifier: "en_US"))
         #expect(p.replacingOccurrences(of: "\u{202F}", with: " ").hasSuffix("(counted since 12:04 AM)"))
     }

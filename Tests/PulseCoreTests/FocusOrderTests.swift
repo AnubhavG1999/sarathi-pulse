@@ -1,7 +1,7 @@
 import Testing
 @testable import PulseCore
 
-@Suite struct Round13Tests {
+@Suite struct FocusOrderTests {
     @Test func focusOrderOnlyInteractiveIDs() {
         let ids = ["header.cost", "rightNow", "section.helpers", "helpers.row.0", "comingUp.row.0", "health.gateway", "restart", "health.cron", "spend.line", "footer.hermes"]
         #expect(KeyboardPolicy.focusOrder(ids) == ["rightNow", "section.helpers", "helpers.row.0", "footer.hermes"])

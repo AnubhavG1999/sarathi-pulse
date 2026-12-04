@@ -212,7 +212,7 @@ public struct SpendPresentation: Equatable, Sendable {
 
     /// Tooltip for the menu bar spend text.
     public static func menuBarTooltip(partialSince: Date?, calendar: Calendar = .current, locale: Locale = .current) -> String {
-        var t = "Sarathi's API spend today (chat, helpers, scheduled jobs). Claude Code builds are not included."
+        var t = "Hermes API spend today (chat, helpers, scheduled jobs). Claude Code builds are not included."
         if let p = partialSince {
             let f = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: calendar.timeZone).hour().minute()
             t += " (counted since \(p.formatted(f)))"

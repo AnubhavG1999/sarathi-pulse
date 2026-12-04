@@ -12,8 +12,8 @@ struct SlowLauncher: ProcessLauncher {
     }
 }
 
-@Suite struct SanitizerFixTests {
-    @Test func labels() {   // item 1
+@Suite struct SanitizerSafetyTests {
+    @Test func labels() {
         #expect(Sanitizer.safeLabel("texting Priya re dinner") == .tool("working"))
         #expect(Sanitizer.safeLabel("call 4155550134") == .tool("working"))
         #expect(Sanitizer.safeLabel("tool_x4155550134") == .tool("working"))
@@ -33,7 +33,7 @@ struct SlowLauncher: ProcessLauncher {
         #expect(Sanitizer.safeSource("Priya's phone") == "chat")
         #expect(Sanitizer.safeSource("telegram") == "chat")
     }
-    @Test func processNames() {   // item 7
+    @Test func processNames() {
         #expect(Sanitizer.basename("API_KEY=sk-abc123 /usr/bin/python3 x.py") == "python3")
         #expect(Sanitizer.safeProcessName("A=1 B=2 rsync -a") == "rsync")
         #expect(Sanitizer.safeProcessName("API_KEY=sk-abc") == nil)
@@ -43,7 +43,7 @@ struct SlowLauncher: ProcessLauncher {
         let names = readProcesses(tmp, now: now0).value?.map(\.name) ?? []
         #expect(names == ["node", "rsync"])
     }
-    @Test func failureLines() {   // item 8
+    @Test func failureLines() {
         #expect(Sanitizer.failureMessage(exitCode: 3, timedOut: false) == "Restart failed (exit 3)")
         #expect(Sanitizer.failureMessage(exitCode: 0, timedOut: true) == "Timed out")
         #expect(Sanitizer.failureMessage(exitCode: 0, timedOut: false) == "Gateway did not come back")
@@ -52,8 +52,8 @@ struct SlowLauncher: ProcessLauncher {
     }
 }
 
-@MainActor @Suite struct RestartFixTests {
-    @Test func stdinOnlyWithLiveChats() async {   // item 9
+@MainActor @Suite struct RestartSafetyTests {
+    @Test func stdinOnlyWithLiveChats() async {
         let w = FakeWorld(); w.pidAfterSleeps = (1, 200)
         let c = makeController(w, chats: 2)
         c.tap(); c.tap(); await c.task?.value
@@ -64,7 +64,7 @@ struct SlowLauncher: ProcessLauncher {
         #expect(w2.specs[0].stdin == "")
     }
 
-    @Test func restartingBeforeResolveAndResolveTimeout() async {   // item 5
+    @Test func restartingBeforeResolveAndResolveTimeout() async {
         let w = FakeWorld()
         let c = RestartController(launcher: FakeLauncher(world: w), clock: { w.now }, sleep: { await w.sleep($0) },
                                   readPID: { w.pid }, resolveBinary: { try? await Task.sleep(for: .seconds(3600)); return "/never" },
@@ -77,7 +77,7 @@ struct SlowLauncher: ProcessLauncher {
         #expect(w.specs.isEmpty)
     }
 
-    @Test func launchInFlightBlocksAndCooldownFromEnd() async {   // item 3
+    @Test func launchInFlightBlocksAndCooldownFromEnd() async {
         let w = FakeWorld()      // pid never changes -> poll limit while the slow launcher is still running
         let c = makeController(w, launcher: SlowLauncher(world: w))
         c.tap(); c.tap()
@@ -90,7 +90,7 @@ struct SlowLauncher: ProcessLauncher {
         w.advance(2); c.tick(); #expect(!c.isDisabled)
     }
 
-    @Test func launcherPolicy() {   // item 6
+    @Test func launcherPolicy() {
         let home = "/Users/me"
         #expect(LauncherPolicy.useRealLauncher(rootOverride: nil, env: [:], home: home, resolvedRoot: "/Users/me/.hermes"))
         #expect(!LauncherPolicy.useRealLauncher(rootOverride: "./fixtures/hermes", env: [:], home: home, resolvedRoot: "/Users/me/.hermes"))
@@ -118,17 +118,17 @@ struct SlowLauncher: ProcessLauncher {
         #expect(Date().timeIntervalSince(start) < 15)   // SIGTERM ignored -> SIGKILL after 5 s
     }
 
-    @Test func writeToClosedPipeSurvivesWithSigpipeIgnored() {   // item 4 (handler installed in Entry.main)
+    @Test func writeToClosedPipeSurvivesWithSigpipeIgnored() {   // the SIGPIPE handler is installed in Entry.main
         signal(SIGPIPE, SIG_IGN)
         let p = Pipe(); try? p.fileHandleForReading.close()
         #expect((try? p.fileHandleForWriting.write(contentsOf: Data("y\n".utf8))) == nil)
     }
 }
 
-@Suite struct ScannerAndStoreFixTests {
+@Suite struct GatewayPidAndStoreTests {
     let rows = [PSRow(pid: 10, elapsed: 5, command: "/usr/bin/python3 -m hermes_cli.main gateway run"),
                 PSRow(pid: 11, elapsed: 5, command: "/usr/bin/vim notes.txt")]
-    @Test func pidMustBeInRows() {   // item 10
+    @Test func pidMustBeInRows() {
         let dir = tempDir(); let pf = dir.appendingPathComponent("gateway.pid")
         try? "10".write(to: pf, atomically: true, encoding: .utf8)
         #expect(ProcessScanner.gateway(pidFile: pf, rows: rows, patterns: [], isAlive: { _ in true }) == .up(uptime: 5))
@@ -217,7 +217,7 @@ struct SlowLauncher: ProcessLauncher {
         #expect(Sanitizer.sourceDisplayName("cli") == "CLI")
     }
 
-    @Test func immutableWhenNoSidecars() {   // item 12
+    @Test func immutableWhenNoSidecars() {
         let dir = tempDir(); let db = dir.appendingPathComponent("state.db")
         try? FileManager.default.copyItem(at: Fx.root.appendingPathComponent("state.db"), to: db)
         for ext in ["-wal", "-shm"] { try? FileManager.default.removeItem(atPath: db.path + ext) }
@@ -228,7 +228,7 @@ struct SlowLauncher: ProcessLauncher {
     }
 }
 
-@Suite struct ReviewRound3Tests {
+@Suite struct SessionStoreSidecarTests {
     @Test func oneSidecarStillImmutable() {
         let dir = tempDir(); let db = dir.appendingPathComponent("state.db")
         try? FileManager.default.copyItem(at: Fx.root.appendingPathComponent("state.db"), to: db)
@@ -246,7 +246,7 @@ struct SlowLauncher: ProcessLauncher {
 }
 
 @Suite struct IconPolicyTests {
-    @Test func cadence() {   // round 8: continuous pulse at about 3 fps, no cap
+    @Test func cadence() {   // fallback ripple: 8 frames at 6 fps
         #expect(IconAnimatorPolicy.frames == 8)
         #expect(abs(IconAnimatorPolicy.interval - 1.0 / 6.0) < 0.01)
     }
