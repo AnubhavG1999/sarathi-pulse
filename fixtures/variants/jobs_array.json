@@ -1,0 +1,29 @@
+[
+ {
+  "name": "heartbeat",
+  "schedule": "every 3m",
+  "enabled": true,
+  "state": "scheduled",
+  "next_run_at": "2026-09-21T14:15:00+00:00",
+  "last_run_at": "2026-09-21T14:12:00+00:00",
+  "last_status": "ok"
+ },
+ {
+  "name": "inbox-sweep",
+  "schedule": "every 5m",
+  "enabled": true,
+  "state": "scheduled",
+  "next_run_at": "2026-09-21T14:16:40+00:00",
+  "last_run_at": "2026-09-21T14:11:40+00:00",
+  "last_status": "error"
+ },
+ {
+  "name": "morning-brief",
+  "schedule": "0 7 * * *",
+  "enabled": true,
+  "state": "scheduled",
+  "next_run_at": "2026-09-21T15:13:20+00:00",
+  "last_run_at": "2026-09-20T15:13:20+00:00",
+  "last_status": "ok"
+ }
+]

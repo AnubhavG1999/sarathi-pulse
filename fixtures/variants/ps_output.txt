@@ -1,0 +1,7 @@
+    1 5-01:02:03 /sbin/launchd
+ 4101       05:02 /usr/local/bin/claude --dangerously-skip-permissions
+ 4102    01:02:03 node /usr/lib/node_modules/@anthropic-ai/claude-code/cli.js --print
+ 4103       10:00 /Applications/Claude.app/Contents/Frameworks/Claude Helper.app/Contents/MacOS/Claude Helper
+ 4104  3-04:05:06 /usr/bin/python3 -m hermes_cli.main gateway run
+ 4105       00:30 /Applications/SarathiPulse.app/Contents/MacOS/SarathiPulse
+ 4106       00:00 ps -axo pid=,etime=,command=
