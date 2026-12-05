@@ -125,12 +125,14 @@ public enum AutoPulseSanitizer {
     }
 }
 
-/// Missing / garbled / unknown-state files return nil. Stale files return a value with `fresh == false`.
+/// Missing / garbled / unknown-state files, and files with `updated_at` more than `maxFutureSkew` in the future,
+/// return nil. Stale files return a value with `fresh == false`.
 public func readAutoPulse(_ url: URL, now: Date) -> AutoPulse? {
     guard case .ok(let obj) = loadJSONFile(url), let d = obj as? JSONDict,
           let k = d.str(for: ["state"]).flatMap({ AutoPulse.Kind(rawValue: $0.lowercased()) }),
           let updated = d.date(for: ["updated_at"]) else { return nil }
     let age = now.timeIntervalSince(updated)
+    guard age >= -maxFutureSkew else { return nil }
     let label = AutoPulseSanitizer.label(d.str(for: ["label"])) ?? (k == .thinking ? "Thinking" : "Working")
     let tool = AutoPulseSanitizer.label(d.str(for: ["tool"]))
     let sessions = Int(min(99, max(0, d.num(for: ["sessions"]) ?? 1)))

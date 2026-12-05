@@ -123,6 +123,15 @@ public struct BGProcess: Sendable, Equatable, Identifiable {
     public var elapsed: TimeInterval?
     public var status: String?
     public var isRunning: Bool { status?.lowercased() == "running" }
+
+    /// Most background processes the Helpers list shows.
+    public static let displayCap = 5
+    /// At most `displayCap` entries: running ones take a place first, and the original order is kept.
+    public static func displayed(_ all: [BGProcess]) -> [BGProcess] {
+        guard all.count > displayCap else { return all }
+        let order = all.indices.filter { all[$0].isRunning } + all.indices.filter { !all[$0].isRunning }
+        return order.prefix(displayCap).sorted().map { all[$0] }
+    }
 }
 
 public struct PulseNote: Sendable, Equatable {

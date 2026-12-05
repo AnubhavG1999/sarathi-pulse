@@ -43,7 +43,7 @@ public enum StatusAccessibility {
 }
 
 public enum AboutInfo {
-    public static let version = "1.2.0"
+    public static let version = "1.2.1"
     public static let build = "1"
     public static let credits = "An unofficial, read-only companion for Hermes Agent. It never reads message text and makes no network requests. Architecture by Sarathi, built and reviewed with Claude Code. MIT licence. github.com/AnubhavG1999/sarathi-pulse"
     public static let hermesURL = "https://hermes-agent.nousresearch.com"

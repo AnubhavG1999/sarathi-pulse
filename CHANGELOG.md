@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1
+
+Status fixes. Still zero model tokens and no network access.
+
+- A `notes/pulse.json` with an empty or whitespace-only `now` is ignored, as if the file were missing. It no longer shows Working with a blank card, or a blank dimmed "Last update" card for two hours.
+- `notes/pulse.json` and `notes/pulse_auto.json` with `updated_at` more than 2 minutes in the future are ignored, instead of counting as fresh. The same applies to a session's last activity in `state.db`.
+- Background processes from `processes.json` count as Working even when the command is a shell script (`bash build.sh`, `sh -c ...`); they are listed in Helpers as "script".
+- A background process whose entry says it exited (`exited`, `exit_code`, `finished_at`), or whose pid now belongs to a different process, no longer counts as running.
+- The Helpers list caps background processes at 5 after filtering, not before.
+- README: `now` must be non-empty; delete the file to clear a note; `sessions: 0` with state `tool` documented.
+
 ## 1.2.0
 
 Chart and Settings polish. Still zero model tokens and no network access.

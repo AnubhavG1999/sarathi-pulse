@@ -42,7 +42,7 @@ public enum StateDeriver {
         guard i.hermesFound else {
             return Derived(state: .idle, rightNow: idleCard, subtitle: "Hermes not found at ~/.hermes")
         }
-        let live = (i.db.value?.live ?? []).filter { now.timeIntervalSince($0.lastActivity) <= 90 }
+        let live = (i.db.value?.live ?? []).filter { isLiveActivity($0.lastActivity, now: now) }
         let subs = live.filter(\.isSubagent)
         let chats = live.filter { !$0.isSubagent }.sorted { $0.lastActivity > $1.lastActivity }
         let cron = i.cron.value

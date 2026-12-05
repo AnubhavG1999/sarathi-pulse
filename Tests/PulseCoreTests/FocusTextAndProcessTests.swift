@@ -115,12 +115,14 @@ import Foundation
         #expect(lone.isEmpty)
         #expect(Sanitizer.isShellWrapper("bash -c cd /x; claude") && Sanitizer.isShellWrapper("cd /x") && !Sanitizer.isShellWrapper("claude -p hi"))
     }
-    @Test func processFileSkipsWrappers() throws {
+    /// 1.2.1: running shell wrappers are no longer dropped (they count as Working); they are named "script".
+    /// Wrappers that are not running are still left out of the list.
+    @Test func processFileNamesWrappersScript() throws {
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("procs-\(UUID().uuidString).json")
-        try Data(#"[{"command":"bash -c cd /x; claude","status":"running"},{"command":"cd /x","status":"running"},{"command":"claude -p hi","status":"running"}]"#.utf8).write(to: u)
+        try Data(#"[{"command":"bash -c cd /x; claude","status":"running"},{"command":"cd /x","status":"running"},{"command":"claude -p hi","status":"running"},{"command":"bash queued.sh","status":"queued"},"sh -c idle"]"#.utf8).write(to: u)
         defer { try? FileManager.default.removeItem(at: u) }
         let r = readProcesses(u, now: Date()).value ?? []
-        #expect(r.map(\.name) == ["claude"])
+        #expect(r.map(\.name) == ["script", "script", "claude"])
     }
     @Test func wrapperVariants() {
         for c in ["/bin/bash -lc cd /x; claude -p hi", "zsh -ic cd /x", "(cd /x; bash -c foo)", "cd", "cd /x && sh"] { #expect(Sanitizer.isShellWrapper(c), "\(c)") }

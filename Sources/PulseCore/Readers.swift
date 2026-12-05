@@ -41,7 +41,33 @@ private func scheduleText(_ v: Any?) -> String {
 
 // MARK: processes.json
 
-public func readProcesses(_ url: URL, now: Date, isAlive: (Int32) -> Bool = defaultIsAlive) -> Source<[BGProcess]> {
+/// A timestamp more than this far in the future (clock skew, a writer bug) is ignored rather than counted as fresh.
+public let maxFutureSkew: TimeInterval = 120
+
+/// How far a registry entry's `started_at` may be from the kernel start time of its pid before the pid counts as reused.
+public let pidStartTolerance: TimeInterval = 5
+
+/// Keys whose presence marks a `processes.json` entry as finished, whatever its `status` says.
+func hasTerminalMarker(_ d: JSONDict) -> Bool {
+    if d.bool(for: ["exited"]) == true { return true }
+    if d.num(for: ["exit_code"]) != nil { return true }
+    if d.date(for: ["finished_at"]) != nil { return true }
+    return false
+}
+
+/// Liveness of a registry entry's pid: alive (see `jobIsAlive`) and, when `started_at` is known and the kernel start
+/// time can be read, started within `pidStartTolerance` of it. Otherwise the pid was reused by another process.
+func registryPIDRunning(_ pid: Int32, started: Date?, isAlive: (Int32) -> Bool, startTime: (Int32) -> Date?) -> Bool {
+    guard isAlive(pid) else { return false }
+    guard let started, let actual = startTime(pid) else { return true }
+    return abs(actual.timeIntervalSince(started)) <= pidStartTolerance
+}
+
+/// Every unfinished entry, uncapped (the Helpers list caps with `BGProcess.displayed`). A running entry whose command is
+/// a shell wrapper (`bash build.sh`, `sh -c ...`, `cd x && bash run.sh`) is kept under the generic name "script" so it
+/// still counts as Working; a wrapper that is not running is dropped, as before.
+public func readProcesses(_ url: URL, now: Date, isAlive: (Int32) -> Bool = jobIsAlive,
+                          startTime: (Int32) -> Date? = ProcessScanner.startTime) -> Source<[BGProcess]> {
     let obj: Any
     switch loadJSONFile(url) { case .ok(let o): obj = o; case .noData: return .noData; case .error(let e): return .error(e) }
     guard let arr = obj as? [Any] else { return .error("unexpected shape") }
@@ -51,36 +77,59 @@ public func readProcesses(_ url: URL, now: Date, isAlive: (Int32) -> Bool = defa
         var command: String?, start: Date?, status: String?
         if let s = e as? String { command = s }
         else if let d = e as? JSONDict {
+            if hasTerminalMarker(d) { continue }
             command = d.str(for: ["command", "cmd"]) ?? (d["argv"] as? [Any])?.first as? String
             start = d.date(for: ["started_at", "start_time", "started", "created_at"])
             status = d.str(for: ["status", "state"])
-            if status == nil, let pid = d.num(for: ["pid"]), pid > 0, pid < 4_000_000 { status = isAlive(Int32(pid)) ? "running" : "exited" }
+            if status == nil, let pid = d.num(for: ["pid"]), pid > 0, pid < 4_000_000 {
+                status = registryPIDRunning(Int32(pid), started: start, isAlive: isAlive, startTime: startTime) ? "running" : "exited"
+            }
         }
-        guard let command, !Sanitizer.isShellWrapper(command) else { continue }
-        let name = Sanitizer.safeProcessName(Sanitizer.effectiveCommand(command)) ?? "process"
+        guard let command else { continue }
         guard !terminal.contains(status?.lowercased() ?? "") else { continue }
-        out.append(BGProcess(name: name, elapsed: start.map { max(0, now.timeIntervalSince($0)) }, status: status))
-        if out.count == 5 { break }
+        let wrapper = Sanitizer.isShellWrapper(command)
+        let name = wrapper ? "script" : Sanitizer.safeProcessName(Sanitizer.effectiveCommand(command)) ?? "process"
+        let p = BGProcess(name: name, elapsed: start.map { max(0, now.timeIntervalSince($0)) }, status: status)
+        if wrapper && !p.isRunning { continue }
+        out.append(p)
     }
     return .ok(out)
 }
 
+/// Gateway liveness: EPERM counts as alive (the pid exists).
 public func defaultIsAlive(_ pid: Int32) -> Bool { kill(pid, 0) == 0 || errno == EPERM }
+
+/// Background-job liveness: the user can signal a job they started, so EPERM means the pid now belongs to another
+/// user's process and the job is gone.
+public func jobIsAlive(_ pid: Int32) -> Bool { kill(pid, 0) == 0 }
+
+/// A session's last activity counts as live when it is at most 90 s old and at most `maxFutureSkew` in the future.
+public func isLiveActivity(_ last: Date, now: Date) -> Bool {
+    let age = now.timeIntervalSince(last)
+    return age <= 90 && age >= -maxFutureSkew
+}
 
 // MARK: pulse.json
 
+/// nil when the file is missing or garbled, `now` is missing or empty after trimming, or `updated_at` is more than
+/// 2 hours old or more than `maxFutureSkew` in the future.
 public func readPulseNote(_ url: URL, now: Date) -> PulseNote? {
-    guard case .ok(let obj) = loadJSONFile(url), let d = obj as? JSONDict, let title = d.str(for: ["now"]) else { return nil }
+    guard case .ok(let obj) = loadJSONFile(url), let d = obj as? JSONDict, let raw = d.str(for: ["now"]) else { return nil }
+    let title = Sanitizer.safeLine(raw, max: 60)
+    guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
     let updated = d.date(for: ["updated_at"]) ?? FileStamp.of(url).map { Date(timeIntervalSince1970: $0.mtime) }
     guard let updated else { return nil }
     let age = now.timeIntervalSince(updated)
-    guard age <= 7200 else { return nil }
+    guard age <= 7200, age >= -maxFutureSkew else { return nil }
     var step: (Int, Int)?
     if let s = d.str(for: ["step"]) {
         let p = s.split(separator: "/").map { Int($0.trimmingCharacters(in: .whitespaces)) }
         if p.count == 2, let n = p[0], let t = p[1], t > 0, n >= 0, n <= t { step = (n, t) }
     }
-    return PulseNote(now: Sanitizer.safeLine(title, max: 60), detail: d.str(for: ["detail"]).map { Sanitizer.safeLine($0, max: 80) },
+    // An empty `detail` is no detail, so a stale card reads "Last update <now>", never "Last update ".
+    let detail = d.str(for: ["detail"]).map { Sanitizer.safeLine($0, max: 80) }
+        .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+    return PulseNote(now: title, detail: detail,
                      startedAt: d.date(for: ["started_at"]), step: step,
                      eta: d.str(for: ["eta"]).map { Sanitizer.safeLine($0, max: 20) }, updatedAt: updated, fresh: age <= 900)
 }

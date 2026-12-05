@@ -60,7 +60,7 @@ Left-click the dot to open the panel. Right-click (or Control-click) for Refresh
 
 Click any card but Idle for a details drawer (elapsed, started, step, ETA, source, activity, last update).
 
-**Helpers.** Up to 6 rows, then "+N more": helper sessions (`source = subagent`), Claude Code builds (labelled by working folder) and background processes from `processes.json` (at most 5). Click a row for details. Hidden when empty.
+**Helpers.** Up to 6 rows, then "+N more": helper sessions (`source = subagent`), Claude Code builds (labelled by working folder) and background processes from `processes.json` (at most 5, with running ones kept when there are more; shell scripts are listed as "script"). Click a row for details. Hidden when empty.
 
 **Coming up.** The next 3 enabled jobs in `cron/jobs.json` scheduled in the future, excluding "every ..." schedules, with a countdown. "No schedule data" if the file is missing, "Schedule unreadable" if it cannot be parsed.
 
@@ -86,7 +86,7 @@ Click any card but Idle for a details drawer (elapsed, started, step, ETA, sourc
 | --- | --- | --- | --- |
 | Problem | larger dot with a white "!" | no | the gateway is down, a job failed (`last_status: error`) within the past 2 hours, or `state.db` failed to read 3 polls in a row |
 | Building | dot with a small white square | yes | a Claude Code process is running |
-| Working | solid dot | yes | a fresh `notes/pulse.json` (15 min), a fresh `pulse_auto.json` (10 min) with state `tool`, a live helper session, a live chat whose last activity is a tool, a job started within 60 s, or a running background process |
+| Working | solid dot | yes | a fresh `notes/pulse.json` (15 min), a fresh `pulse_auto.json` (10 min) with state `tool`, a live helper session, a live chat whose last activity is a tool, a job started within 60 s, or a running background process from `processes.json` (any command, including shell scripts; finished or reused pids do not count) |
 | Thinking | dot with a hollow centre | yes | a live chat (activity in `state.db` within 90 s), or a fresh `pulse_auto.json` with state `thinking` |
 | Idle | plain dot | no | none of the above |
 
@@ -130,7 +130,7 @@ Or build from source (Apple silicon, Swift 6 toolchain):
 ./build.sh
 ```
 
-This creates `build/Sarathi Pulse.app` (version 1.2.0, build 1 unless `VERSION` / `BUILD` are set), ad-hoc signed.
+This creates `build/Sarathi Pulse.app` (version 1.2.1, build 1 unless `VERSION` / `BUILD` are set), ad-hoc signed.
 
 ### Billing writer (optional)
 
@@ -179,7 +179,7 @@ Pulse also lists running processes (through libproc, without spawning `ps`) to c
  "started_at": 1789999700, "step": "3/7", "eta": "5m", "updated_at": 1789999940}
 ```
 
-`now` is required (max 60 characters); `detail` max 80; `step` is `n/total` with `0 <= n <= total`; `eta` max 20. `updated_at` falls back to the file's modification time. Fresh within 15 minutes, ignored after 2 hours. Dates here and below may be epoch seconds, epoch milliseconds or ISO 8601.
+`now` is required and must be non-empty after trimming (max 60 characters); a note with an empty `now` is ignored, as if the file were missing. To clear a note, delete the file. `detail` max 80 (an empty `detail` counts as none); `step` is `n/total` with `0 <= n <= total`; `eta` max 20. `updated_at` falls back to the file's modification time. Fresh within 15 minutes, ignored after 2 hours. `updated_at` more than 2 minutes in the future is ignored. Dates here and below may be epoch seconds, epoch milliseconds or ISO 8601.
 
 ### `notes/pulse_auto.json`
 
@@ -188,7 +188,7 @@ Pulse also lists running processes (through libproc, without spawning `ps`) to c
  "updated_at": 1789999990, "sessions": 2}
 ```
 
-`state` (`tool`, `thinking` or `idle`) and `updated_at` are required. `label` and `tool` are shown only if they are plain text (letters, spaces, colon, hyphen, up to 40 characters); otherwise `label` becomes "Working" and `tool` is dropped. `sessions` defaults to 1, clamped to 0 to 99. Fresh within 10 minutes.
+`state` (`tool`, `thinking` or `idle`) and `updated_at` are required. `label` and `tool` are shown only if they are plain text (letters, spaces, colon, hyphen, up to 40 characters); otherwise `label` becomes "Working" and `tool` is dropped. `sessions` defaults to 1, clamped to 0 to 99. `sessions: 0` with `state: "tool"` means busy with no live turn (for example a background job): it shows as Working with no "+N more". Fresh within 10 minutes. `updated_at` more than 2 minutes in the future is ignored.
 
 ### `notes/pulse_billing.json`
 
@@ -269,6 +269,7 @@ A fallback keeps the last known `usage` block:
 - **Spend seems low, or shows an info glyph.** Today's total counts only spend seen since the app started watching; it is complete from the next midnight. Claude Code builds are not included.
 - **Dollars instead of plan usage.** `notes/pulse_billing.json` is missing, older than 15 minutes (writer not running), or says `unknown` (provider is not `anthropic`, or the pool strategy is not `fill_first`). Check `logs/pulse_billing.log`.
 - **Spend split around a mode switch.** Spend is attributed to the mode at the moment it is seen, so it can be one poll off. If the billing file goes stale on the subscription, the display returns to dollars after 15 minutes but new spend counts as plan use for one more hour, then as API-key spend. In API-key mode the token counts are all of today's tokens, subscription turns included.
+- **Working while nothing seems to run.** Check `notes/pulse.json` (delete it to clear a manual note) and the panel's details drawer for the source.
 - **Upgrading from 1.0.0.** History is kept; every earlier day counts as API-key spend, as before.
 
 ## Development

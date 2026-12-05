@@ -26,7 +26,8 @@ import Foundation
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("procs-\(UUID().uuidString).json")
         try Data(#"[{"command":"cd ~/proj && npm run dev","status":"running"},{"command":"cd ~/.hermes/cache/scratch/pulse-hook; claude -p x","status":"running"},{"command":"cd","status":"running"},{"command":"bash -lc foo","status":"running"}]"#.utf8).write(to: u)
         defer { try? FileManager.default.removeItem(at: u) }
-        #expect((readProcesses(u, now: Date()).value ?? []).map(\.name) == ["npm", "claude"])
+        // 1.2.1: the running `cd` and `bash -lc` entries count as Working under the generic name "script".
+        #expect((readProcesses(u, now: Date()).value ?? []).map(\.name) == ["npm", "claude", "script", "script"])
         let rows = ProcessScanner.parsePS("""
         100 09:15 cd /Users/x/pulse-hook; claude -p build
         101 00:30 cd

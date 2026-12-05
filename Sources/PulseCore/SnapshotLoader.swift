@@ -13,6 +13,9 @@ public actor SnapshotLoader {
     private let psProvider: @Sendable () async -> String?
     private let cwdProvider: @Sendable (Int32) -> String?
     private let isAlive: @Sendable (Int32) -> Bool
+    /// Liveness and kernel start time for `processes.json` pids (EPERM is not alive; reused pids are caught by start time).
+    private let jobAlive: @Sendable (Int32) -> Bool
+    private let startTime: @Sendable (Int32) -> Date?
     private let selfPID: Int32
     private let home: String
     private let store: SessionStore
@@ -36,9 +39,12 @@ public actor SnapshotLoader {
                 cwd: @escaping @Sendable (Int32) -> String? = { ProcessScanner.cwd($0) },
                 isAlive: @escaping @Sendable (Int32) -> Bool = { defaultIsAlive($0) },
                 selfPID: Int32 = getpid(), home: String = NSHomeDirectory(),
-                spendHistory: SpendHistoryStore? = nil, initialLedger: SpendLedgerState? = nil) {
+                spendHistory: SpendHistoryStore? = nil, initialLedger: SpendLedgerState? = nil,
+                jobAlive: @escaping @Sendable (Int32) -> Bool = { jobIsAlive($0) },
+                startTime: @escaping @Sendable (Int32) -> Date? = { ProcessScanner.startTime($0) }) {
         self.paths = paths; self.calendar = calendar; self.psProvider = ps; self.cwdProvider = cwd
         self.isAlive = isAlive; self.selfPID = selfPID; self.home = home
+        self.jobAlive = jobAlive; self.startTime = startTime
         self.store = SessionStore(url: paths.stateDB)
         // `initialLedger` is for previews only: it seeds the in-memory history and is never written anywhere.
         self.history = initialLedger == nil ? spendHistory : nil
@@ -61,7 +67,8 @@ public actor SnapshotLoader {
         dbErrorStreak = db.isError ? dbErrorStreak + 1 : 0
         let cron = gate("cron", paths.cronJobs, now: now) { readCron(paths.cronJobs, now: now) }
         let alive = isAlive
-        let procs = readProcesses(paths.processes, now: now, isAlive: { alive($0) })
+        let jAlive = self.jobAlive, jStart = self.startTime
+        let procs = readProcesses(paths.processes, now: now, isAlive: { jAlive($0) }, startTime: { jStart($0) })
         let pulse = readPulseNote(paths.pulseNote, now: now)
         let auto = readAutoPulse(paths.pulseAuto, now: now)
         let graph = gate("graph", paths.graphLog, now: now) { tailer.poll(paths.graphLog, now: now, calendar: calendar) }

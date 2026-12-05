@@ -32,7 +32,8 @@ struct HelpersSection: View {
         for b in snap.builds {
             out.append(HelperItem(id: "b-\(b.id)", icon: "hammer", title: b.label, elapsed: b.elapsed, started: now.addingTimeInterval(-b.elapsed), source: "Claude Code", activity: nil))
         }
-        for (i, p) in (snap.processes.value ?? []).enumerated() where !(p.name == "claude" && !snap.builds.isEmpty) {
+        let procs = BGProcess.displayed((snap.processes.value ?? []).filter { !($0.name == "claude" && !snap.builds.isEmpty) })
+        for (i, p) in procs.enumerated() {
             out.append(HelperItem(id: "p-\(i)-" + p.name, icon: "gearshape", title: p.name, elapsed: p.elapsed ?? 0,
                                   started: p.elapsed.map { now.addingTimeInterval(-$0) }, source: "Background process", activity: nil))
         }

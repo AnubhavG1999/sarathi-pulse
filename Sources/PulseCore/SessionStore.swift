@@ -124,7 +124,7 @@ public final class SessionStore {
         let st = (db: FileStamp.of(url), wal: FileStamp.of(URL(fileURLWithPath: url.path + "-wal")))
         if !force, var c = cached, let s = stamps, s.db == st.db, s.wal == st.wal,
            let lq = lastQuery, now.timeIntervalSince(lq) >= 0, now.timeIntervalSince(lq) < 300 {
-            c.live = c.live.filter { now.timeIntervalSince($0.lastActivity) <= 90 }
+            c.live = c.live.filter { isLiveActivity($0.lastActivity, now: now) }
             return .ok(c)
         }
         let dayStart = calendar.startOfDay(for: calendar.date(byAdding: .day, value: -6, to: now) ?? now)
@@ -142,7 +142,7 @@ public final class SessionStore {
             let source = Sanitizer.safeSource(text(r[1]) ?? "")
             return LiveSession(id: id, source: source, startedAt: ts(r[2]) ?? last, lastActivity: last,
                                activity: Sanitizer.safeLabel(text(r[4])), isSubagent: source == "subagent", model: text(r[5]))
-        }.filter { now.timeIntervalSince($0.lastActivity) <= 90 }
+        }.filter { isLiveActivity($0.lastActivity, now: now) }
 
         // The whole-table spend scan runs at most once per `heavyGap`; in between only the small live query runs.
         if !force, var c = cached, let lh = lastHeavyQuery, now.timeIntervalSince(lh) >= 0, now.timeIntervalSince(lh) < Self.heavyGap {

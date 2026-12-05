@@ -133,6 +133,14 @@ public enum ProcessScanner {
 
     // MARK: process list without spawning (libproc / sysctl)
 
+    /// Kernel start time of `pid` (libproc), or nil when the process is gone or unreadable.
+    public static func startTime(_ pid: Int32) -> Date? {
+        var info = proc_bsdinfo()
+        let sz = Int32(MemoryLayout<proc_bsdinfo>.size)
+        guard pid > 0, proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &info, sz) == sz else { return nil }
+        return Date(timeIntervalSince1970: TimeInterval(info.pbi_start_tvsec) + TimeInterval(info.pbi_start_tvusec) / 1_000_000)
+    }
+
     /// `ps`-style elapsed time (`[[dd-]hh:]mm:ss`) so libproc rows go through the same parser as `ps` output.
     public static func formatETime(_ secs: TimeInterval) -> String {
         let t = max(0, Int(secs)); let d = t / 86400, h = t % 86400 / 3600, m = t % 3600 / 60, s = t % 60
